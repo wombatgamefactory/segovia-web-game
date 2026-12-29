@@ -49,9 +49,24 @@
       }
       add('cookieyes', 'https://cdn-cookieyes.com/client_data/b4b72588ac323168ef2bca929b5e5cd9/script.js', function () {
         add('', 'https://www.googletagmanager.com/gtag/js?id=G-FNNQF917JJ');
+      });
+      // The banner holds the Google tag back until analytics is accepted. It does not hold
+      // Metricool back, so that waits here for the same answer.
+      var counted = false;
+      function countVisit(allowed) {
+        if (!allowed || counted) return;
+        counted = true;
         add('', 'https://tracker.metricool.com/resources/be.js', function () {
           if (window.beTracker) window.beTracker.t({ hash: '246df0746358adafd3745b08e93dc646' });
         });
+      }
+      document.addEventListener('cookieyes_banner_load', function (event) {
+        var given = event.detail && event.detail.categories;
+        countVisit(given && given.analytics);
+      });
+      document.addEventListener('cookieyes_consent_update', function (event) {
+        var given = event.detail && event.detail.accepted;
+        countVisit(given && given.indexOf('analytics') >= 0);
       });
     })();
   </script>

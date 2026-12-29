@@ -179,23 +179,31 @@ const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 test('the page loads outside scripts only away from this machine', () => {
   const inline = page.match(/<script>([\s\S]*?)<\/script>/)[1];
   assert.doesNotMatch(page, /<script[^>]+src=/);
-  const run = (hostname, protocol) => {
+  const run = (hostname, protocol, ...answers) => {
     const added = [];
+    const heard = {};
     // In a browser, window is the global object itself.
     const context = vm.createContext({
       location: { hostname, protocol },
-      document: { createElement: () => ({}), head: { appendChild: (s) => { added.push(s.src); s.onload?.(); } } },
+      document: { addEventListener: (name, act) => { heard[name] = act; }, createElement: () => ({}), head: { appendChild: (s) => { added.push(s.src); s.onload?.(); } } },
     });
     context.window = context;
     vm.runInContext(inline, context);
+    for (const [name, detail] of answers) heard[name]({ detail });
     return added;
   };
   assert.deepEqual(run('localhost', 'http:'), []);
   assert.deepEqual(run('127.0.0.1', 'http:'), []);
   assert.deepEqual(run('', 'file:'), []);
-  const live = run('www.wombatgamefactory.com', 'https:');
-  assert.equal(live.length, 3);
-  assert.match(live.join(' '), /cookieyes.*googletagmanager.*metricool/);
+  // The banner itself holds the Google tag back. Metricool waits for the answer.
+  const live = (...answers) => run('www.wombatgamefactory.com', 'https:', ...answers);
+  const loaded = ['cookieyes_banner_load', { categories: { analytics: false } }];
+  const yes = ['cookieyes_consent_update', { accepted: ['necessary', 'analytics'] }];
+  const no = ['cookieyes_consent_update', { accepted: ['necessary'] }];
+  assert.match(live().join(' '), /cookieyes.*googletagmanager/);
+  for (const answers of [[], [loaded], [loaded, no]]) assert.doesNotMatch(live(...answers).join(' '), /metricool/);
+  assert.equal(live(loaded, yes, yes).filter((src) => /metricool/.test(src)).length, 1);
+  assert.match(live(['cookieyes_banner_load', { categories: { analytics: true } }]).join(' '), /metricool/);
 });
 
 test('the share tags use the published address', () => {
