@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Segovia table</title>
+  <link rel="icon" href="data:,">
+  <style>html,body{margin:0;height:100%}#help{position:fixed;inset:0;z-index:200;background:#000c;color:#fff;padding:40px}</style>
+</head>
+<body>
+  <!-- The table on its own, for testing.
+       ?players=4&seed=abc&delay=0&level=relaxed&colour=red&seat=0 -->
+  <div id="app"></div>
+  <script type="module">
+    import { createController } from '../../src/game/controller.js';
+    import { mountTable } from '../../src/ui/table/index.js';
+
+    const params = new URLSearchParams(location.search);
+    const count = Number(params.get('players') ?? 4);
+    const level = params.get('level') ?? 'relaxed';
+    const seat = Number(params.get('seat') ?? 0);
+    const names = ['Loretta', 'Charles', 'Jean', 'Alan'];
+    const mine = params.get('colour') ?? 'red';
+    const colours = [mine, ...['red', 'blue', 'black', 'white'].filter((one) => one !== mine)];
+    let rival = 0;
+    const players = Array.from({ length: count }, (_, i) => (i === seat
+      ? { type: 'human', colour: colours[0] }
+      : { type: 'bot', level, name: names[rival], colour: colours[1 + rival++] }));
+    const controller = createController({ seed: params.get('seed') ?? 'table', players });
+    window.ctl = controller;
+    window.finished = 0;
+    window.left = 0;
+    const delay = params.get('delay');
+    window.table = mountTable(document.getElementById('app'), controller, {
+      botDelay: delay === null ? null : Number(delay),
+      onFinish: () => { window.finished += 1; },
+      onExit: () => { window.left += 1; },
+      onHelp: () => {
+        const help = document.createElement('div');
+        help.id = 'help';
+        help.textContent = 'How to play (press to close)';
+        help.onclick = () => help.remove();
+        document.body.append(help);
+      },
+    });
+  </script>
+</body>
+</html>

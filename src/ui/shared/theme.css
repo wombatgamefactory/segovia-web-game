@@ -1,0 +1,29 @@
+/* Shared look: fonts, colours, panels and buttons. Used by every screen. */
+@font-face{font-family:Cinzel;src:url(fonts/cinzel-latin.woff2);font-weight:400 900}
+@font-face{font-family:"EB Garamond";src:url(fonts/eb-garamond-latin.woff2);font-weight:400 800}
+@font-face{font-family:"EB Garamond";src:url(fonts/eb-garamond-italic-latin.woff2);font-weight:400 800;font-style:italic}
+@font-face{font-family:"Source Sans 3";src:url(fonts/source-sans-3-latin.woff2);font-weight:200 900}
+
+:root{
+  --ink:#2b211a; --ink-2:#5a4736; --rule:#a58f70; --paper:#f4ebd7; --paper-2:#e9dcc0; --paper-hi:#fcf7ea;
+  --teal:#17535a; --teal-dk:#0e3a40; --lit:#e4fffb; --lit-edge:#0b7d86;
+  --amber:#f08a12; --amber-hi:#ffd057; --amber-dk:#9c4a00;
+  --stone:#c4b698; --stone-dk:#7c6d55; --field:#c9d3b2;
+  --p-red:#b3262c; --p-blue:#1c5fae; --p-black:#29292e; --p-white:#fbf8f0;
+  --display:Cinzel,"Palatino Linotype",serif; --book:"EB Garamond",Georgia,serif; --ui:"Source Sans 3","Segoe UI",sans-serif;
+}
+
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left;cursor:pointer}
+h2{font:700 15px/1 var(--display);letter-spacing:.05em;margin:0;color:var(--ink)}
+.num{font-family:var(--display);font-weight:800;font-variant-numeric:lining-nums}
+
+.paper{background:var(--paper) url(textures/parchment.webp) center/cover;border-radius:3px;position:relative;
+  box-shadow:0 0 0 1px #20150d,inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--rule),0 5px 14px #0009;padding:11px 13px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 15px;border-radius:3px;font-weight:700;font-size:16px;align-self:center;white-space:nowrap}
+.btn.go{background:var(--teal);color:#fff;box-shadow:inset 0 0 0 1px #0b3237,inset 0 0 0 2px #6fb0ae66,0 2px 0 #08282c}
+.btn.quiet{background:var(--paper-hi);box-shadow:inset 0 0 0 1.5px var(--ink-2)}
+.btn.off{background:#d9ccb1;color:#5d5040;box-shadow:inset 0 0 0 1.5px #a08e72}
+.btn svg{width:20px;height:20px} kbd{font:700 13px var(--ui);border:1px solid currentColor;border-radius:3px;padding:0 5px}
+:focus-visible{outline:3px solid var(--lit-edge);outline-offset:2px}

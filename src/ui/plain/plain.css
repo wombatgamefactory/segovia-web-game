@@ -1,0 +1,44 @@
+/* The plain screen: enough to play every rule, with no visual design. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.4 system-ui, sans-serif; color: #222; background: #f3f1ea; }
+button, select, input { font: inherit; padding: 6px 10px; }
+button { cursor: pointer; border: 1px solid #777; background: #fff; border-radius: 4px; text-align: left; }
+button:hover:not([aria-disabled="true"]) { background: #eef5ff; }
+button[aria-disabled="true"] { color: #777; background: #e9e7e0; }
+.setup { max-width: 560px; margin: 40px auto; padding: 20px; display: grid; gap: 12px; }
+.game { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 12px; align-items: start; }
+.board { display: grid; border: 2px solid #555; background: #dfe6d2; width: max-content; touch-action: manipulation; }
+.cell { width: var(--cell); height: var(--cell); border: 1px solid #b9c1a8; display: grid; place-items: center;
+  font-size: 13px; font-weight: 600; position: relative; padding: 0; cursor: pointer; user-select: none; }
+.cell.legal { background: #b9e6a3; }
+.cell.ghost { outline: 3px dashed #111; outline-offset: -4px; }
+.cell.ghost.bad { outline-color: #c00; }
+.cell.blocked { box-shadow: inset 0 0 0 3px #c00; }
+.cell.token { background: #fffbe6; border-radius: 50%; }
+.cell.token.flipped { color: #888; background: #e4e0d2; }
+.cell.red { background: #c23b30; color: #fff; }
+.cell.blue { background: #2c67a8; color: #fff; }
+.cell.black { background: #2a2a2a; color: #fff; }
+.cell.white { background: #fff; color: #111; }
+.cell.buried { box-shadow: inset 0 0 0 4px #f5a300; }
+.cell.round { border-radius: 50%; }
+.cell.join-right { border-right-color: transparent; }
+.cell.join-down { border-bottom-color: transparent; }
+.panel { display: grid; gap: 10px; }
+.prompt { font-size: 19px; font-weight: 700; }
+.refusal { color: #a00000; min-height: 1.4em; }
+.note { color: #555; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices small { display: block; color: #a00000; max-width: 260px; }
+.sum td { padding: 1px 10px 1px 0; }
+.sum tr:last-child { font-weight: 700; border-top: 1px solid #555; }
+table { border-collapse: collapse; }
+.scores { font-size: 13px; }
+.scores th, .scores td { border: 1px solid #aaa; padding: 3px 5px; text-align: center; }
+.active { background: #fff3c4; }
+.log { max-height: 170px; overflow: auto; border: 1px solid #bbb; background: #fff; padding: 6px; }
+.log p { margin: 0 0 3px; }
+.art-placeholder { display: inline-grid; place-items: center; border: 1px dashed #777; background: #eee; font-size: 13px; padding: 2px; }
+.beacons { display: flex; flex-wrap: wrap; gap: 6px; }
+.beacons span { border: 1px solid #999; background: #fff; padding: 4px 8px; }
+@media (max-width: 1100px) { .game { grid-template-columns: 1fr; } }

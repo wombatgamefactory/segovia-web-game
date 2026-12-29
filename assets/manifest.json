@@ -1,0 +1,329 @@
+{
+  "version": 1,
+  "images": {
+    "building-alcazar": {
+      "file": "building-castle-v2.webp",
+      "aspect": "1:1",
+      "label": "Alcázar",
+      "use": "Tile, 2 x 2 squares, and building cards",
+      "ready": true,
+      "width": 384,
+      "height": 384
+    },
+    "building-aqueduct": {
+      "file": "building-aqueduct-v2.webp",
+      "aspect": "3:1",
+      "label": "Aqueduct",
+      "use": "Tile, 3 x 1 squares, and building cards",
+      "ready": true,
+      "width": 600,
+      "height": 200
+    },
+    "building-cathedral": {
+      "file": "building-cathedral-v2.webp",
+      "aspect": "2:1",
+      "label": "Cathedral",
+      "use": "Tile, 2 x 1 squares, and building cards",
+      "ready": true,
+      "width": 512,
+      "height": 256
+    },
+    "building-vera-cruz": {
+      "file": "building-church-v2.webp",
+      "aspect": "1:1",
+      "label": "Vera Cruz",
+      "use": "Tile, 1 x 1 square, and building cards",
+      "ready": true,
+      "width": 256,
+      "height": 256
+    },
+    "building-market": {
+      "file": "building-market-v2.webp",
+      "aspect": "1:1",
+      "label": "Market",
+      "use": "Tile, 1 x 1 square, and building cards",
+      "ready": true,
+      "width": 256,
+      "height": 256
+    },
+    "tower-round-red": {
+      "file": "tower-round-red.webp",
+      "aspect": "2:3",
+      "label": "Round tower, red",
+      "use": "Standing piece, settlement open, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-round-blue": {
+      "file": "tower-round-blue.webp",
+      "aspect": "2:3",
+      "label": "Round tower, blue",
+      "use": "Standing piece, settlement open, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-round-black": {
+      "file": "tower-round-black.webp",
+      "aspect": "2:3",
+      "label": "Round tower, black",
+      "use": "Standing piece, settlement open, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-round-white": {
+      "file": "tower-round-white.webp",
+      "aspect": "2:3",
+      "label": "Round tower, white",
+      "use": "Standing piece, settlement open, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-square-red": {
+      "file": "tower-square-red.webp",
+      "aspect": "2:3",
+      "label": "Square tower, red",
+      "use": "Standing piece, settlement scored, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-square-blue": {
+      "file": "tower-square-blue.webp",
+      "aspect": "2:3",
+      "label": "Square tower, blue",
+      "use": "Standing piece, settlement scored, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-square-black": {
+      "file": "tower-square-black.webp",
+      "aspect": "2:3",
+      "label": "Square tower, black",
+      "use": "Standing piece, settlement scored, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "tower-square-white": {
+      "file": "tower-square-white.webp",
+      "aspect": "2:3",
+      "label": "Square tower, white",
+      "use": "Standing piece, settlement scored, transparent background",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "beacon": {
+      "file": "beacon.webp",
+      "aspect": "2:3",
+      "label": "Fire beacon",
+      "use": "Standing piece on the buried building, and the token count on beacon cards",
+      "ready": true,
+      "width": 384,
+      "height": 576
+    },
+    "card-back": {
+      "file": "card-back.webp",
+      "aspect": "5:7",
+      "label": "Card back",
+      "use": "Draw deck and rival hands",
+      "ready": true,
+      "width": 500,
+      "height": 700
+    },
+    "beacon-card-watchfire": {
+      "file": "beacon-card-watchfire-v2.webp",
+      "aspect": "5:7",
+      "label": "Watchfire",
+      "use": "Face of the beacon card, no words",
+      "ready": true,
+      "width": 360,
+      "height": 504
+    },
+    "beacon-card-resource-access": {
+      "file": "beacon-card-resource-access-v2.webp",
+      "aspect": "5:7",
+      "label": "Resource Access",
+      "use": "Face of the beacon card, no words",
+      "ready": true,
+      "width": 360,
+      "height": 504
+    },
+    "beacon-card-rival-proximity": {
+      "file": "beacon-card-rival-proximity-v2.webp",
+      "aspect": "5:7",
+      "label": "Rival Proximity",
+      "use": "Face of the beacon card, no words",
+      "ready": true,
+      "width": 360,
+      "height": 504
+    },
+    "beacon-card-architectural-diversity": {
+      "file": "beacon-card-architectural-diversity-v2.webp",
+      "aspect": "5:7",
+      "label": "Architectural Diversity",
+      "use": "Face of the beacon card, no words",
+      "ready": true,
+      "width": 360,
+      "height": 504
+    },
+    "beacon-card-grand-structures": {
+      "file": "beacon-card-grand-structures-v2.webp",
+      "aspect": "5:7",
+      "label": "Grand Structures",
+      "use": "Face of the beacon card, no words",
+      "ready": true,
+      "width": 360,
+      "height": 504
+    },
+    "token-well": {
+      "file": "token-well-v2.webp",
+      "aspect": "1:1",
+      "label": "Well",
+      "use": "Face-up resource token; the value is drawn over it",
+      "ready": true,
+      "width": 192,
+      "height": 192
+    },
+    "token-mill": {
+      "file": "token-mill-v2.webp",
+      "aspect": "1:1",
+      "label": "Mill",
+      "use": "Face-up resource token; the value is drawn over it",
+      "ready": true,
+      "width": 192,
+      "height": 192
+    },
+    "token-market": {
+      "file": "token-market-v2.webp",
+      "aspect": "1:1",
+      "label": "Market token",
+      "use": "Face-up resource token; the value is drawn over it",
+      "ready": true,
+      "width": 192,
+      "height": 192
+    },
+    "token-fortification": {
+      "file": "token-fortification-v2.webp",
+      "aspect": "1:1",
+      "label": "Fortification",
+      "use": "Face-up resource token; the value is drawn over it",
+      "ready": true,
+      "width": 192,
+      "height": 192
+    },
+    "token-flipped": {
+      "file": "token-flipped-v2.webp",
+      "aspect": "1:1",
+      "label": "Flipped token",
+      "use": "Back of every resource token; shows 1",
+      "ready": true,
+      "width": 192,
+      "height": 192
+    },
+    "board-2p": {
+      "file": "board-v2.webp",
+      "aspect": "11:12",
+      "label": "Board, 2 players",
+      "use": "Board background under the grid. One square picture for all three boards: crop to fit",
+      "ready": true,
+      "width": 1536,
+      "height": 1536
+    },
+    "board-3p": {
+      "file": "board-v2.webp",
+      "aspect": "13:15",
+      "label": "Board, 3 players",
+      "use": "Board background under the grid. One square picture for all three boards: crop to fit",
+      "ready": true,
+      "width": 1536,
+      "height": 1536
+    },
+    "board-4p": {
+      "file": "board-v2.webp",
+      "aspect": "1:1",
+      "label": "Board, 4 players",
+      "use": "Board background under the grid. One square picture for all three boards: crop to fit",
+      "ready": true,
+      "width": 1536,
+      "height": 1536
+    },
+    "table": {
+      "file": "table.webp",
+      "aspect": "16:9",
+      "label": "Table top",
+      "use": "Page background",
+      "ready": true,
+      "width": 1920,
+      "height": 1080
+    },
+    "logo": {
+      "file": "logo.webp",
+      "aspect": "2:1",
+      "label": "Segovia",
+      "use": "Logo",
+      "ready": true,
+      "width": 900,
+      "height": 444
+    },
+    "hero": {
+      "file": "hero.webp",
+      "aspect": "16:9",
+      "label": "Segovia",
+      "use": "Landing page picture",
+      "ready": true,
+      "width": 1600,
+      "height": 900
+    },
+    "action-play-card": {
+      "file": "action-play-card.webp",
+      "aspect": "1:1",
+      "label": "Play a card",
+      "use": "Action button icon",
+      "ready": true,
+      "width": 384,
+      "height": 384
+    },
+    "action-found": {
+      "file": "action-found.webp",
+      "aspect": "1:1",
+      "label": "Found a settlement",
+      "use": "Action button icon",
+      "ready": true,
+      "width": 384,
+      "height": 384
+    },
+    "action-upgrade": {
+      "file": "action-upgrade.webp",
+      "aspect": "1:1",
+      "label": "Upgrade a track",
+      "use": "Action button icon",
+      "ready": true,
+      "width": 384,
+      "height": 384
+    },
+    "action-score": {
+      "file": "action-score.webp",
+      "aspect": "1:1",
+      "label": "Score a settlement",
+      "use": "Action button icon",
+      "ready": true,
+      "width": 384,
+      "height": 384
+    },
+    "action-discard": {
+      "file": "action-discard.webp",
+      "aspect": "1:1",
+      "label": "Discard a card",
+      "use": "Action button icon",
+      "ready": true,
+      "width": 384,
+      "height": 384
+    }
+  }
+}

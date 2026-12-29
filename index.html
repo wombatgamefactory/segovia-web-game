@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Segovia - Play Online | Wombat Game Factory</title>
+  <meta name="description" content="Rival lords. One valley. Not enough beacons. Play Segovia, a board game for 2 to 4 players, free in your browser against computer rivals.">
+  <meta name="theme-color" content="#17535a">
+  <link rel="canonical" href="https://www.wombatgamefactory.com/segovia-web-game/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Wombat Game Factory">
+  <meta property="og:title" content="Segovia - Play Online">
+  <meta property="og:description" content="Rival lords. One valley. Not enough beacons. A board game for 2 to 4 players, played in your browser against computer rivals.">
+  <meta property="og:url" content="https://www.wombatgamefactory.com/segovia-web-game/">
+  <meta property="og:image" content="https://www.wombatgamefactory.com/segovia-web-game/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Segovia sign over a painted valley with a castle, an aqueduct and a cathedral town">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Segovia - Play Online">
+  <meta name="twitter:description" content="Rival lords. One valley. Not enough beacons. A board game for 2 to 4 players, played in your browser.">
+  <meta name="twitter:image" content="https://www.wombatgamefactory.com/segovia-web-game/assets/share.jpg">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/x-icon" href="https://www.wombatgamefactory.com/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://www.wombatgamefactory.com/apple-touch-icon.png">
+
+  <!-- Consent banner (CookieYes), Google tag and Metricool. None of them loads on a developer's
+       own machine, so development and tests send nothing. window.gtag always exists. -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-FNNQF917JJ');
+    (function () {
+      var h = location.hostname;
+      if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || location.protocol === 'file:') return;
+      function add(id, src, next) {
+        var s = document.createElement('script');
+        if (id) s.id = id;
+        s.src = src;
+        s.async = false;
+        if (next) { s.onload = next; s.onerror = next; }
+        document.head.appendChild(s);
+      }
+      add('cookieyes', 'https://cdn-cookieyes.com/client_data/b4b72588ac323168ef2bca929b5e5cd9/script.js', function () {
+        add('', 'https://www.googletagmanager.com/gtag/js?id=G-FNNQF917JJ');
+        add('', 'https://tracker.metricool.com/resources/be.js', function () {
+          if (window.beTracker) window.beTracker.t({ hash: '246df0746358adafd3745b08e93dc646' });
+        });
+      });
+    })();
+  </script>
+
+  <!-- Shown only until the game's own screen replaces it, so that a slow connection never sees a
+       blank page. The second line appears after ten seconds. -->
+  <style>
+    .sh-wait { margin: 40vh 16px 0; text-align: center; font: 600 22px/1.5 "Palatino Linotype", Georgia, serif; color: #2b211a; }
+    .sh-wait-late { display: block; font-size: 16px; visibility: hidden; animation: sh-late 0s 10s forwards; }
+    @keyframes sh-late { to { visibility: visible; } }
+  </style>
+</head>
+<body>
+  <div id="app"><p class="sh-wait">Loading Segovia&hellip;<span class="sh-wait-late">This is taking a while. Please reload the page.</span></p></div>
+  <noscript>Segovia needs JavaScript to run in the browser.</noscript>
+  <script type="module">
+    const root = document.getElementById('app');
+    // ?plain=1 gives the bare screen used for testing the game itself.
+    if (new URLSearchParams(location.search).get('plain') === '1') {
+      const sheet = document.createElement('link');
+      sheet.rel = 'stylesheet';
+      sheet.href = 'src/ui/plain/plain.css';
+      document.head.append(sheet);
+      const { mountPlain } = await import('./src/ui/plain/index.js');
+      mountPlain(root);
+    } else {
+      const { mountShell } = await import('./src/ui/shell/index.js');
+      await mountShell(root);
+    }
+  </script>
+</body>
+</html>
