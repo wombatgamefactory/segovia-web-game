@@ -4,6 +4,7 @@
 import { BOT_LEVELS } from '../../bots/index.js';
 import { artUrl } from '../art.js';
 import { bookIcon, el, towerIcon } from './dom.js';
+import { RULEBOOK_URL } from './config.js';
 import { COLOURS, COLOUR_NAMES, PLAYER_COUNTS, chooseColour, rivalsInPlay } from './model.js';
 
 // Each point has a small picture of the game itself.
@@ -47,7 +48,8 @@ export function landingPage({ setup, saved, onStart, onResume, onHelp, onReport 
       : null;
 
     panel.replaceChildren(
-      el('h2', {}, 'Set up a game'),
+      el('div', { class: 'sh-setup-head' }, el('h2', {}, 'Set up a game'),
+        el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF)')),
       el('div', { class: 'sh-row' }, el('span', {}, 'Players'), el('div', { class: 'sh-seg', role: 'group', 'aria-label': 'Players' }, players)),
       el('div', { class: 'sh-row' }, el('span', {}, 'Your colour'), el('div', { class: 'sh-seg', role: 'group', 'aria-label': 'Your colour' }, colours)),
       el('div', { class: 'sh-rivals' }, el('div', { class: 'sh-label' }, 'Rivals'), rivals),

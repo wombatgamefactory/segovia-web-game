@@ -209,7 +209,10 @@ async function howto() {
     if (width < 700) await page.click('[data-action=continue]');
     const early = requestsOf.get(page).filter((u) => /assets\/(building|tower|beacon|token|action)/.test(u));
     check(!early.length, `${width}: no How to play picture is fetched before it opens`);
+    const book = await page.locator('a[data-action=rulebook]').evaluateAll((links) => links.map((a) => [a.href, a.target]));
+    check(book.length === 1 && book[0][0].endsWith('/files/segovia-rulebook.pdf') && book[0][1] === '_blank', `${width}: the first screen links to the rule book in a new tab`);
     await page.getByRole('button', { name: 'How to play' }).click();
+    check(await page.locator('.sh-howto footer a[data-action=rulebook]').isVisible(), `${width}: How to play links to the rule book`);
     const count = await page.locator('.sh-tabs button').count();
     check(count > 0 && count <= 8, `${width}: ${count} panels`);
     for (let i = 1; i <= count; i += 1) {

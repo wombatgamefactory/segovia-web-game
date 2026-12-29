@@ -1,6 +1,7 @@
 // How to play: short panels in a dialog over whatever is on screen.
 
 import { ART, artUrl } from '../art.js';
+import { RULEBOOK_URL } from './config.js';
 import { PLAYER_FILL, el, openDialog, playerMark, svg } from './dom.js';
 import { BUILDINGS, CARDS, EXAMPLE, PANELS, TWO_PLAYER_NOTE } from './howto-content.js';
 
@@ -202,6 +203,7 @@ export function openHowTo({ onReport }) {
       el('button', { type: 'button', class: 'btn quiet', 'data-action': 'close', onclick: close }, 'Close')),
     tabs, body,
     el('footer', {},
+      el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Read the full rule book (PDF)'),
       el('button', { type: 'button', class: 'sh-link', 'data-action': 'report', onclick: onReport }, 'Report a problem'),
       back, next));
     return [keys];

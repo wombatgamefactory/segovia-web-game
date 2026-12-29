@@ -6,7 +6,7 @@ Rival lords build settlements in one valley. You score a settlement by lighting 
 
 ## Playing
 
-Open `index.html` through any web server, on a laptop or tablet. Choose two, three or four players, your colour and how each rival plays. **How to play** is on the first screen and in the game. An unfinished game is kept in your browser and can be carried on later.
+Open `index.html` through any web server, on a laptop or tablet. Choose two, three or four players, your colour and how each rival plays. **How to play** is on the first screen and in the game, with a link to the full [rule book](https://www.wombatgamefactory.com/files/segovia-rulebook.pdf). An unfinished game is kept in your browser and can be carried on later.
 
 Two keys help during a game: **V** switches between the flat board and the angled table view, and **P** hides every panel for a clean picture (P or Escape brings them back).
 

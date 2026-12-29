@@ -6,6 +6,9 @@
  */
 export const PUBLISH_URL = 'https://www.wombatgamefactory.com/segovia-web-game/';
 
+/** The full rules, kept in one place on the studio's site. */
+export const RULEBOOK_URL = 'https://www.wombatgamefactory.com/files/segovia-rulebook.pdf';
+
 export const GAME_NAME = 'Segovia';
 
 /** The game_name sent with every analytics event. */
