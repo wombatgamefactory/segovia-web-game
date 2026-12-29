@@ -1,7 +1,7 @@
 // How to play: short panels in a dialog over whatever is on screen.
 
 import { ART, artUrl } from '../art.js';
-import { PLAYER_FILL, el, openDialog, svg } from './dom.js';
+import { PLAYER_FILL, el, openDialog, playerMark, svg } from './dom.js';
 import { BUILDINGS, CARDS, EXAMPLE, PANELS, TWO_PLAYER_NOTE } from './howto-content.js';
 
 const C = 44; // one square of a diagram
@@ -17,13 +17,20 @@ function picture(id, x, y, width, height, ratio = 'none') {
 const tile = (type, x, y, w, h, colour) => svg('g', {},
   svg('rect', { x: x * C, y: y * C, width: w * C, height: h * C, fill: PLAYER_FILL[colour], stroke: INK }),
   picture(ART.building(type), x * C + 5, y * C + 5, w * C - 10, h * C - 10),
-  svg('rect', { x: x * C + 5, y: y * C + 5, width: w * C - 10, height: h * C - 10, fill: 'none', stroke: INK }));
+  svg('rect', { x: x * C + 5, y: y * C + 5, width: w * C - 10, height: h * C - 10, fill: 'none', stroke: INK }),
+  svg('rect', { x: x * C, y: (y + h - 0.36) * C, width: 0.36 * C, height: 0.36 * C, fill: PLAYER_FILL[colour], stroke: INK }),
+  playerMark(colour, (x + 0.18) * C, (y + h - 0.18) * C, 11));
 
 const plate = (x, y, colour) => svg('rect', { x: x * C, y: y * C, width: C, height: C, fill: PLAYER_FILL[colour], stroke: INK });
 
 function tower(shape, x, y, colour) {
   const [w, h] = shape === 'round' ? [1.1 * C, 1.65 * C] : [1.3 * C, 1.95 * C];
-  return picture(ART.tower(shape, colour), (x + 0.5) * C - w / 2, (y + 0.98) * C - h, w, h, 'xMidYMax meet');
+  // Where the middle of the roof is in the 384 x 576 pictures. It goes over the middle of the square.
+  const [roofX, roofY] = shape === 'round' ? [93.5, 181] : [193.5, 278];
+  const scale = w / 384;
+  const [left, top] = [(x + 0.5) * C - roofX * scale, (y + 0.98) * C - h];
+  return svg('g', {}, picture(ART.tower(shape, colour), left, top, w, h, 'xMidYMax meet'),
+    playerMark(colour, left + roofX * scale, top + roofY * scale, 11));
 }
 
 const beacon = (x, y) => picture('beacon', (x + 0.5) * C - 0.55 * C, (y + 0.95) * C - 1.6 * C, 1.1 * C, 1.6 * C, 'xMidYMax meet');

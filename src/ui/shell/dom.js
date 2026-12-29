@@ -1,5 +1,7 @@
 // Small helpers for building the screens.
 
+import { SHAPES, markEdge, markInk } from '../shared/shapes.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 function fill(node, attributes, children) {
@@ -18,6 +20,16 @@ export const svg = (tag, attributes = {}, ...children) => fill(document.createEl
 const INK = '#2b211a';
 export const PLAYER_FILL = { red: '#b3262c', blue: '#1c5fae', black: '#29292e', white: '#fbf8f0' };
 const SHADE = { red: '#7d1519', blue: '#103d75', black: '#101013', white: '#cfc6b2' };
+
+/** The player's shape inside a drawing, centred on x, y. */
+export const playerMark = (colour, x, y, size) => svg('path', {
+  d: SHAPES[colour],
+  transform: `translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})`,
+  fill: markInk(colour),
+  stroke: markEdge(colour),
+  'stroke-width': 2.4,
+  'paint-order': 'stroke',
+});
 
 /** A small drawn tower, so that the landing page needs no picture of one. */
 export function towerIcon(colour, shape = 'round') {
@@ -40,6 +52,8 @@ export function towerIcon(colour, shape = 'round') {
       svg('path', { ...stone, d: 'M3 36V14h11v7h9v-7h14v7h9v-7h11v22z', fill: PLAYER_FILL[colour] }),
       svg('path', { ...stone, d: 'M17 41h26v30l-13 8-13-8z', fill: PLAYER_FILL[colour] }),
     ];
+  const [x, y, size] = shape === 'round' ? [30, 33, 15] : [30, 55, 17];
+  parts.push(playerMark(colour, x, y, size));
   return svg('svg', { class: 'sh-tower', viewBox: '0 0 60 92', 'aria-hidden': 'true' }, ...parts);
 }
 

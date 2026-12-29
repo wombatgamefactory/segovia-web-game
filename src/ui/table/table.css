@@ -88,11 +88,12 @@
 .tb-stp.tb-mine-white{box-shadow:inset 0 0 0 1px var(--ink),inset 0 0 0 4px #fff,inset 0 0 0 5px var(--ink)}
 .tb-stp.tb-next{background:var(--lit);box-shadow:inset 0 0 0 2px var(--lit-edge);color:var(--teal-dk);z-index:2}
 .tb-stp.tb-picked{background:var(--teal);color:#fff}
-.tb-dot{position:absolute;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px var(--ink)}
-.tb-dot-red{left:3px;top:3px;background:var(--p-red)}
-.tb-dot-blue{right:3px;top:3px;background:var(--p-blue)}
-.tb-dot-black{left:3px;bottom:3px;background:var(--p-black)}
-.tb-dot-white{right:3px;bottom:3px;background:var(--p-white)}
+.tb-dot{position:absolute;width:12px;height:12px;border-radius:50%;line-height:0}
+.tb-dot svg,.tb-who svg,.tb-tile-mark svg,.tb-tower-mark svg{display:block;width:100%;height:100%;overflow:visible}
+.tb-dot-red{left:2px;top:2px}
+.tb-dot-blue{right:2px;top:2px}
+.tb-dot-black{left:2px;bottom:2px}
+.tb-dot-white{right:2px;bottom:2px}
 .tb-dot-new{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--lit-edge)}
 
 /* legend and last moves */
@@ -110,6 +111,7 @@
 .tb-log p{flex:none}
 .tb-table .tb-log{-webkit-mask:linear-gradient(#000 calc(100% - 20px),#0000 calc(100% - 3px));mask:linear-gradient(#000 calc(100% - 20px),#0000 calc(100% - 3px))}
 .tb-log p,.tb-history p{margin:6px 0 0;font-size:14px;line-height:1.22;display:flex;gap:7px}
+.tb-who{flex:none;width:13px;height:13px;margin-top:2px;line-height:0}
 .tb-log p i,.tb-history p i{flex:none;width:11px;height:11px;border-radius:50%;margin-top:3px;box-shadow:0 0 0 1px var(--ink)}
 
 /* beacons, the game clock */
@@ -228,6 +230,12 @@
 .tb-glow{position:absolute;left:50%;top:39%;width:170%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,#ffc53af2 0,#ff9d1c80 55%,#ff9d1c00 100%)}
 .tb-faint{opacity:.92}
 .tb-piece.tb-dim,.tb-tile.tb-dim .tb-art{filter:brightness(.6) saturate(.7)}
+
+/* the owner's shape, for anyone who cannot tell the colours apart */
+.tb-tile-mark{position:absolute;left:0;bottom:0;width:calc(var(--c)*.36);height:calc(var(--c)*.36);line-height:0}
+.tb-tower-mark{position:absolute;left:50%;transform:translate(-50%,-50%);line-height:0;aspect-ratio:1}
+.tb-cut-round .tb-tower-mark{top:28%;width:42%}
+.tb-cut-square .tb-tower-mark{top:13%;width:30%}
 
 /* walls round scored settlements */
 .tb-walls{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -363,7 +371,7 @@
 .tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-nm i{width:20px;height:20px}
 .tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-stp{font-size:14px}
 .tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-stp.tb-mine{font-size:16px}
-.tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-dot{width:6px;height:6px}
+.tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-dot{width:9px;height:9px}
 .tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-hand{gap:5px}
 .tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-hand h2{font-size:14px}
 .tb-table:is([data-mode="compact"],[data-mode="narrow"]) .tb-top span{font-size:13px}

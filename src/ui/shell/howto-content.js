@@ -11,7 +11,7 @@ export const PANELS = [
       'You are a rival lord. Place buildings beside your rivals, then score a settlement by lighting a beacon.',
       'Most points when the beacons run out wins.',
       'A **round tower** starts a settlement. A **square tower** closes it, once it scores.',
-      'First, everyone puts a round tower on a numbered square.',
+      'First, everyone puts a round tower on a numbered square. Each player has a colour and a shape.',
     ],
   },
   {

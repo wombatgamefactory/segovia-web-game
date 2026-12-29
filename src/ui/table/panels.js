@@ -5,7 +5,7 @@ import { ART, artElement } from '../art.js';
 import { BEACON_CARDS } from '../../game/beacons.js';
 import { BUILDING_NAMES } from '../../game/text.js';
 import { BUILDING_IDS } from '../../engine/rules.js';
-import { el, icon, miniTower, pieceArt, setBackground, HEX } from './parts.js';
+import { dotShape, el, icon, miniTower, pieceArt, setBackground } from './parts.js';
 import { plural, sheetRows } from './view.js';
 
 export const SIZES = { alcazar: [2, 2], aqueduct: [3, 1], cathedral: [2, 1], veraCruz: [1, 1], market: [1, 1] };
@@ -60,7 +60,7 @@ export function tracksPanel({ players, curves, me, choices = null, chosen = null
       const picked = chosen === type && players[me].tracks[type] + 1 === step;
       return el('span', { class: `tb-stp${mine ? ` tb-mine tb-mine-${own}` : ''}${next ? ' tb-next' : ''}${picked ? ' tb-picked' : ''}` },
         String(value),
-        players.map((player) => (player.tracks[type] === step ? el('span', {
+        players.map((player) => (player.tracks[type] === step ? dotShape(player.colour, {
           class: `tb-dot tb-dot-${player.colour}`,
           data: { dot: `${type}-${player.colour}` },
         }) : null)));
@@ -97,7 +97,7 @@ export function legendPanel(colour) {
 export function logLines(history, players, limit) {
   return history.filter((entry) => entry.type === 'turnEnded' || entry.type === 'draftPick' || entry.type === 'gameEnded' || entry.type === 'deckEmpty')
     .slice(-limit).reverse()
-    .map((entry) => el('p', {}, el('i', { style: { background: HEX[players[entry.seat]?.colour] ?? '#8a7a60' } }), el('span', {}, entry.text)));
+    .map((entry) => el('p', {}, players[entry.seat] ? dotShape(players[entry.seat].colour, { class: 'tb-who' }) : el('i', { style: { background: '#8a7a60' } }), el('span', {}, entry.text)));
 }
 
 export function logPanel(history, players) {

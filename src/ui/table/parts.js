@@ -1,6 +1,7 @@
 // Small building blocks: elements, icons, diagrams and the standing pieces.
 
 import { ART, artElement, artUrl } from '../art.js';
+import { dotMark, tileMark, towerMark } from '../shared/shapes.js';
 
 /** el('button', { class, data: {}, style: {}, onclick, ...attributes }, ...children) */
 export function el(tag, props = {}, ...children) {
@@ -78,6 +79,10 @@ const TRIM = {
 };
 const FILE = { w: 384, h: 576 };
 
+/** The owner's shape: in the corner of a tile, or alone in lists and on the tracks. */
+export const tileShape = (colour) => el('span', { class: 'tb-tile-mark', html: tileMark(colour), 'aria-hidden': 'true' });
+export const dotShape = (colour, props = {}) => el('span', { ...props, html: dotMark(colour) });
+
 /** Height in board squares of each standing piece. */
 export const PIECE_HEIGHT = { round: 1.55, square: 1.02, beacon: 1.42 };
 
@@ -96,6 +101,7 @@ export function pieceArt(kind, colour) {
     top: `${(-t.y / t.h) * 100}%`,
   });
   holder.append(picture);
+  if (kind !== 'beacon') holder.append(el('span', { class: 'tb-tower-mark', html: towerMark(colour), 'aria-hidden': 'true' }));
   return holder;
 }
 

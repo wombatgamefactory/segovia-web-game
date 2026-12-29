@@ -6,7 +6,7 @@
 
 import { ART, artElement, artUrl } from '../art.js';
 import { BUILDING_NAMES } from '../../game/text.js';
-import { box, el, setBackground, sq, standingPiece, HEX } from './parts.js';
+import { box, el, setBackground, sq, standingPiece, tileShape, HEX } from './parts.js';
 import { outlinePath } from './view.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -42,7 +42,7 @@ export function tileElement({ type, x, y, rotation }, colour, className = '') {
   } else {
     Object.assign(art.style, { left: sq(0.12), top: sq(0.12), width: sq(w - 0.24), height: sq(h - 0.24) });
   }
-  return el('div', { class: `tb-tile ${className}`, style: { ...box(x, y, w, h), 'background-color': HEX[colour] } }, art);
+  return el('div', { class: `tb-tile ${className}`, style: { ...box(x, y, w, h), 'background-color': HEX[colour] } }, art, tileShape(colour));
 }
 
 function onSquare(node, cell) {
