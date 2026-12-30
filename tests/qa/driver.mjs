@@ -129,11 +129,14 @@ export async function playStep(page, roll, { touch = false } = {}) {
     if (open.includes('scoreSettlement') && roll(2)) pick = 'scoreSettlement';
     await click(`.tb-act[data-action="${pick}"]`);
   } else if (step === 'card') await any('.tb-card:not(.tb-flying):not(.tb-wait)');
-  else if (step === 'first' && await page.locator('[data-do="found"]').count() && roll(2)) await click('[data-do="found"]');
-  else if (step === 'rider') await any('.tb-card:not(.tb-flying):not(.tb-used)');
+  else if (step === 'build') await any('[data-do="build"]');
+  else if (step === 'restock') {
+    // Short of cards, a restock may discard none; with a full hand it must discard one.
+    if (!(await page.locator('[data-do="restock"]').count()) || roll(2)) await any('.tb-card:not(.tb-flying)');
+    await click('[data-do="restock"]');
+  }
   else if (step === 'discard') await any('.tb-card:not(.tb-flying)');
   else if (['tower', 'first', 'second', 'squareTower'].includes(step)) await square('.tb-lit');
-  else if (step === 'track') await any('.tb-tr:has(.tb-next)');
   else if (step === 'payment') {
     if (await page.locator('.tb-card:not(.tb-flying):not(.tb-wait)').count()) await any('.tb-card:not(.tb-flying):not(.tb-wait)');
     else await any('.tb-card:not(.tb-flying)');
@@ -183,7 +186,7 @@ export async function play(page, roll, { stop = null, touch = false, seen = new 
     if (stop && await stop(step, turns)) return { turns, steps: seen, ended: false };
     await playStep(page, roll, { touch });
     seen.add(step);
-    if (step === 'confirm') turns += 1;
+    if (step === 'confirm' || step === 'restock') turns += 1;
   }
   throw new Error('the game did not finish in 1500 presses');
 }

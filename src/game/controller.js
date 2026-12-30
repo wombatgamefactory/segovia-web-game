@@ -6,7 +6,8 @@ import {
   finalStandings,
   hasLegalCardPlay,
   hasLegalScore,
-  legalUpgradeActions,
+  legalRestockActions,
+  legalStarts,
 } from '../engine/game.js';
 import { BUILDING_IDS } from '../engine/rules.js';
 import { createRng, nextUint32, randomInt, shuffle } from '../engine/rng.js';
@@ -20,7 +21,8 @@ import { draftRejection, setUpGame, takeStartingSpot } from './setup.js';
 import { PROMPTS } from './text.js';
 import { actionChoices, cardChoices, nextStep, pickValue, probeSquare, selectionOf, toAction } from './turn.js';
 
-const SAVE_VERSION = 1;
+/** Goes up when a change of rules or steps means an older saved game cannot be carried on. */
+export const SAVE_VERSION = 2;
 const MAX_BOT_FAILURES = 3;
 
 const DRAFT_REASONS = {
@@ -47,7 +49,8 @@ export function stateForSeat(state, seat, rng) {
 
 function isStuck(state, seat) {
   const view = buildBoardView(state);
-  return !legalUpgradeActions(state, seat).length
+  return !legalRestockActions(state, seat).length
+    && !legalStarts(state, seat, { view, limit: 1 }).length
     && !hasLegalScore(state, seat, { view })
     && !hasLegalCardPlay(state, seat, { view });
 }
@@ -203,7 +206,7 @@ function build({ state, botRngs, picks = [], rotation = 0, history = [], refusal
       return pieces;
     },
 
-    /** The four actions with their reasons, at any point of the human's turn. */
+    /** The actions with their reasons, at any point of the human's turn. */
     actions() {
       return phase() === 'turn' && waitingFor() === 'human' ? actionChoices(state, seat()) : [];
     },
@@ -221,27 +224,13 @@ function build({ state, botRngs, picks = [], rotation = 0, history = [], refusal
         : null;
     },
 
-    /** Each card in the human's hand: `legal`, `founding` (fits only so) and `why`. */
+    /**
+     * Each card in the human's hand and whether the action chosen can use it.
+     * Before one is chosen: whether it can be played or start a settlement,
+     * with `startOnly` and `why` for one that cannot be played.
+     */
     cards() {
-      return phase() === 'turn' && waitingFor() === 'human' ? cardChoices(state, seat()) : [];
-    },
-
-    /** While the first building is being placed: may a settlement still be founded first? */
-    canFoundFirst() {
-      if (waitingFor() !== 'human' || phase() !== 'turn' || step().name !== 'first') return false;
-      const at = picks.findIndex((pick) => pick.step === 'found');
-      if (at < 0 || picks[at].value !== 'no') return false;
-      return nextStep(state, seat(), picks.slice(0, at)).choices.some((one) => one.id === 'yes' && one.legal);
-    },
-
-    /** Takes that up: the next step is the round tower. */
-    foundFirst() {
-      if (!controller.canFoundFirst()) return false;
-      picks = [...picks.slice(0, picks.findIndex((pick) => pick.step === 'found')), { step: 'found', value: 'yes' }];
-      rotation = 0;
-      changed();
-      fillForced();
-      return true;
+      return phase() === 'turn' && waitingFor() === 'human' ? cardChoices(state, seat(), selectionOf(picks).action) : [];
     },
 
     /** Judges a square for the current board step without choosing it. */

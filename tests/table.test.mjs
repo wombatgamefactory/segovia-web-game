@@ -95,7 +95,7 @@ test('every step of whole games has a prompt, labels and lit squares', () => {
       }
     });
   }
-  for (const name of ['draft', 'action', 'card', 'found', 'first', 'second', 'track', 'payment', 'settlement', 'beacon', 'bury', 'squareTower', 'confirm']) {
+  for (const name of ['draft', 'action', 'card', 'build', 'tower', 'first', 'second', 'payment', 'settlement', 'beacon', 'bury', 'squareTower', 'restock', 'confirm']) {
     assert.ok(seen.has(name), `${name} was never reached`);
   }
   assert.ok(sheets > 0);
@@ -211,14 +211,18 @@ test('worth is the most the score steps offer, and placing shows what it becomes
   assert.ok(compared >= 5 && exhaustive === 3 && placed >= 5, `${compared} ${exhaustive} ${placed}`);
 });
 
-test('the news line says who scored, or who upgraded', () => {
+test('the news line says who scored, or whose track went up', () => {
   const move = (name, action, extra = {}) => ({ name, action, ...extra });
   assert.equal(newsLine([]), '');
   assert.equal(
     newsLine([move('Loretta', 'scoreSettlement', { total: 40 }), move('Jean', 'playCard'), move('Charles', 'scoreSettlement', { total: 45 })]),
     'Loretta scored 40. Charles scored 45.',
   );
-  assert.equal(newsLine([move('Jean', 'upgradeTrack', { track: 'market' })]), 'Jean upgraded Market.');
+  assert.equal(newsLine([move('Jean', 'startSettlement', { track: 'market' }), move('Alan', 'restock')]), 'Jean raised Market.');
+  assert.equal(
+    newsLine([move('Jean', 'startSettlement', { track: 'market' }), move('Alan', 'startSettlement', { track: 'alcazar' }), move('Loretta', 'startSettlement', { track: 'market' })]),
+    'Raised: Market, Alcázar.',
+  );
   assert.equal(newsLine([move('Jean', 'playCard')]), 'Rivals’ pieces are outlined.');
 });
 

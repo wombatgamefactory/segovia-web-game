@@ -385,6 +385,7 @@ export const DEFAULT_CONFIG = {
   hand: {
     limit: HAND_LIMIT,
     drawTo: HAND_LIMIT,
+    draw: 'refill',
   },
   deck: { ...DECK_DEFAULTS, frequencyWeights: { ...DECK_DEFAULTS.frequencyWeights } },
   tracks: {
@@ -398,6 +399,8 @@ export const DEFAULT_CONFIG = {
     freeCombination: false,
     minActionsPerTurn: 1,
     maxActionsPerTurn: 1,
+    founding: 'rider',
+    restock: false,
   },
   beacons: { ...BEACON_DEFAULTS },
   resources: {
@@ -453,10 +456,10 @@ export const DEFAULT_CONFIG = {
 };
 
 export const NAMED_BUILDS = {
-  'table-v2': {
-    label: 'table-v2',
+  'table-v3': {
+    label: 'table-v3',
     overrides: {
-      label: 'table-v2',
+      label: 'table-v3',
       tracks: {
         curves: {
           alcazar: [7, 11, 16, 22, 29],
@@ -466,11 +469,13 @@ export const NAMED_BUILDS = {
           market: [2, 3, 4, 5, 6],
         },
       },
+      actions: { founding: 'action', restock: true },
+      hand: { draw: 'one' },
     },
   },
 };
 
-export const TABLE_V2 = NAMED_BUILDS['table-v2'];
+export const TABLE_V3 = NAMED_BUILDS['table-v3'];
 
 
 function clonePlain(value) {

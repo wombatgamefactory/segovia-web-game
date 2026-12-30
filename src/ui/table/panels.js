@@ -44,21 +44,16 @@ export function playersPanel(rows, compact) {
   el('div', { class: 'tb-vp' }, el('span', { class: 'tb-vp-number', data: { score: row.seat } }, String(row.score)), el('small', {}, 'VP')))));
 }
 
-/**
- * players: [{ colour, tracks }], curves by type, me: seat, lit: type -> choice
- * on the track step.
- */
-export function tracksPanel({ players, curves, me, choices = null, chosen = null, about }) {
+/** players: [{ colour, tracks }], curves by type, me: seat, chosen: the type about to go up. */
+export function tracksPanel({ players, curves, me, chosen = null, about }) {
   const own = players[me]?.colour ?? 'red';
   const rows = BUILDING_IDS.map((type) => {
     const picture = el('i');
     setBackground(picture, ART.building(type));
-    const choice = choices?.find((one) => one.type === type);
     const steps = curves[type].map((value, step) => {
       const mine = players[me]?.tracks[type] === step;
-      const next = choice?.legal && choice.to && step === choice.to.step - 1;
       const picked = chosen === type && players[me].tracks[type] + 1 === step;
-      return el('span', { class: `tb-stp${mine ? ` tb-mine tb-mine-${own}` : ''}${next ? ' tb-next' : ''}${picked ? ' tb-picked' : ''}` },
+      return el('span', { class: `tb-stp${mine ? ` tb-mine tb-mine-${own}` : ''}${picked ? ' tb-picked' : ''}` },
         String(value),
         players.map((player) => (player.tracks[type] === step ? dotShape(player.colour, {
           class: `tb-dot tb-dot-${player.colour}`,
@@ -73,7 +68,7 @@ export function tracksPanel({ players, curves, me, choices = null, chosen = null
   const name = own[0].toUpperCase() + own.slice(1);
   return el('div', { class: 'paper tb-tracks' },
     el('h2', {}, 'What a building is worth'),
-    el('div', { class: 'tb-hint' }, `${name} ring: your value now. Upgrade to raise it.`),
+    el('div', { class: 'tb-hint' }, `${name} ring: your value now. Settle to raise it.`),
     rows);
 }
 

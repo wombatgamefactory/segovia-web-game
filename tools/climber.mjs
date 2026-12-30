@@ -5,8 +5,10 @@
 import {
   buildBoardView,
   legalScoreActions,
-  legalUpgradeActions,
+  legalStarts,
+  otherType,
   settlementSize,
+  startAction,
 } from '../src/engine/game.js';
 import { randomInt } from '../src/engine/rng.js';
 import { getBot } from '../src/bots/index.js';
@@ -25,6 +27,13 @@ const bestOf = (list, rng, score) => {
   return ties[randomInt(rng, ties.length)];
 };
 
+// Any new settlement that raises the track.
+function raising(state, seat, type, rng) {
+  if (state.players[seat].tracks[type] >= state.config.tracks.steps - 1) return null;
+  const starts = legalStarts(state, seat).filter((one) => one.placement.type !== type && otherType(one.card, one.placement.type) === type);
+  return starts.length ? startAction(starts[randomInt(rng, starts.length)]) : null;
+}
+
 function climber(type) {
   const spot = getBot('random');
   return {
@@ -33,10 +42,8 @@ function climber(type) {
     chooseStart: spot.chooseStart,
     chooseAction(state, seat, rng) {
       const view = buildBoardView(state);
-      const upgrades = legalUpgradeActions(state, seat).filter((a) => a.track === type);
-      if (upgrades.length) {
-        return upgrades[bestOf(upgrades, rng, (a) => -a.payment.cardIds.length)];
-      }
+      const raise = raising(state, seat, type, rng);
+      if (raise) return raise;
       const beacons = state.beacons.tiers.reduce((sum, slot) => sum + slot.tokensRemaining, 0);
       const sizes = new Map();
       const size = (id) => {
@@ -67,7 +74,6 @@ function climber(type) {
               return (first.type === type ? 10 : 0) + (joined ? joined.buildingCount : 0);
             });
           }
-          if (node.name === 'found') return node.options.indexOf(false) >= 0 ? node.options.indexOf(false) : 0;
           return randomInt(rng, node.options.length);
         },
       }).action;
@@ -83,8 +89,8 @@ function sharpClimber(type) {
     name: `Climber (${type}), then Sharp`,
     chooseStart: sharp.chooseStart,
     chooseAction(state, seat, rng) {
-      const upgrades = legalUpgradeActions(state, seat).filter((a) => a.track === type);
-      if (upgrades.length) return upgrades[bestOf(upgrades, rng, (a) => -a.payment.cardIds.length)];
+      const raise = raising(state, seat, type, rng);
+      if (raise) return raise;
       return sharp.chooseAction(state, seat, rng);
     },
   };

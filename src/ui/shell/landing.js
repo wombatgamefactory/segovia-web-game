@@ -10,7 +10,7 @@ import { COLOURS, COLOUR_NAMES, PLAYER_COUNTS, chooseColour, rivalsInPlay } from
 // Each point has a small picture of the game itself.
 const picture = (name) => new URL(`../../../assets/landing-${name}-v2.webp`, import.meta.url).href;
 const POINTS = [
-  ['build', 'One action', 'Build, upgrade or score. Then it is their turn.'],
+  ['build', 'One action', 'Build, settle, score or restock. Then it is their turn.'],
   ['beacons', 'A visible clock', 'Take the last beacon and the game ends.'],
   ['buried', 'Scoring costs', 'Each scoring buries one of your buildings.'],
 ];
@@ -49,7 +49,7 @@ export function landingPage({ setup, saved, onStart, onResume, onHelp, onReport 
 
     panel.replaceChildren(
       el('div', { class: 'sh-setup-head' }, el('h2', {}, 'Set up a game'),
-        el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF)')),
+        el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF, earlier rules)')),
       el('div', { class: 'sh-row' }, el('span', {}, 'Players'), el('div', { class: 'sh-seg', role: 'group', 'aria-label': 'Players' }, players)),
       el('div', { class: 'sh-row' }, el('span', {}, 'Your colour'), el('div', { class: 'sh-seg', role: 'group', 'aria-label': 'Your colour' }, colours)),
       el('div', { class: 'sh-rivals' }, el('div', { class: 'sh-label' }, 'Rivals'), rivals),

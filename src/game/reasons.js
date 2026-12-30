@@ -10,6 +10,7 @@ import {
   isCardPlayable,
   legalPlacements,
   legalSquareTowerSquares,
+  legalTowerPlacements,
   placementCells,
   qualifyingTiers,
   rejectionOnView,
@@ -20,7 +21,7 @@ import {
   typesFromMask,
 } from '../engine/game.js';
 import { BUILDING_IDS } from '../engine/rules.js';
-import { aBuilding, count, nameOf, pluralOf, who } from './text.js';
+import { aBuilding, count, list, nameOf, pluralOf, who } from './text.js';
 
 const reason = (code, text, cells = []) => ({ code, text, cells });
 
@@ -138,8 +139,29 @@ export function towerReason(state, view, seat, cell) {
   );
 }
 
-export function towerBlocksCard() {
-  return reason('cardWontFit', 'With a tower here, the two buildings on your card would not both fit.');
+export function towerBlocksBuilding(type) {
+  return reason('buildingWontFit', `With a tower here, the ${nameOf(type)} would not fit beside it.`);
+}
+
+export function mustJoinTower(type) {
+  return reason('notAtNewTower', `The ${nameOf(type)} must touch your new tower.`);
+}
+
+/** Why no settlement can be started at all, or null. */
+export function noStartReason(state, view, seat) {
+  if (state.players[seat].towersRemaining <= 0) return reason('noTowerStock', 'You have no round towers left.');
+  if (!legalTowerPlacements(state, seat, { view, limit: 1 }).length) {
+    return reason('noFoundingSquare', 'There is no free square for a new tower.');
+  }
+  return null;
+}
+
+/** For a card, or one type on it, that fits beside no new tower. */
+export function startWontFit(types) {
+  return short(reason(
+    'buildingWontFit',
+    `There is no room for ${list(types.map(aBuilding), 'or')} beside a new tower.`,
+  ), 'no room by a new tower');
 }
 
 export function squareTowerReason(state, view, seat, cell, settlementIndex) {
@@ -169,7 +191,7 @@ export function squareTowerReason(state, view, seat, cell, settlementIndex) {
   );
 }
 
-/** For a card that fits nowhere, with or without founding. */
+/** For a card whose two buildings do not both fit in the settlements you have. */
 export function cardReason(state, view, seat, card) {
   if (isCardPlayable(state, seat, card, { view })) return null;
   const stock = state.players[seat].piecesRemaining;

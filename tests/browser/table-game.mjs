@@ -153,9 +153,7 @@ async function pressWrong(page, step, rng, reasons) {
   const wrong = {
     action: ['.tb-act.tb-off'],
     card: ['.tb-card.tb-wait'],
-    track: ['.tb-tr:not(:has(.tb-next))'],
     beacon: ['.tb-bc.tb-short', '.tb-bc.tb-out'],
-    rider: ['.tb-card.tb-used'],
   }[step] ?? [];
   if (['draft', 'tower', 'first', 'second', 'squareTower', 'settlement'].includes(step)) {
     const bad = await page.evaluate(() => {
@@ -193,6 +191,30 @@ async function pressWrong(page, step, rng, reasons) {
   }
 }
 
+/** Marks some cards, checks the button and the line under the prompt, and restocks. */
+async function restock(page, roll) {
+  const cards = page.locator('.tb-card:not(.tb-flying)');
+  const held = await cards.count();
+  let out = 0;
+  for (let i = 0; i < held; i += 1) if (roll(2)) { await cards.nth(i).click(); out += 1; }
+  if (held === 3 && !out) {
+    must(!(await page.locator('[data-do="restock"]').count()), 'a full hand can be restocked for nothing');
+    await cards.first().click();
+    out = 1;
+  }
+  must(await page.locator('.tb-card.tb-used').count() === out, 'the cards to discard are not marked');
+  if (out) {
+    // A second press takes a mark off again.
+    await page.locator('.tb-card.tb-used').first().click();
+    must(await page.locator('.tb-card.tb-used').count() === out - 1, 'a mark cannot be taken off');
+    await page.locator('.tb-card:not(.tb-used):not(.tb-flying)').first().click();
+  }
+  const words = await page.textContent('.tb-sub');
+  must(words.startsWith(`Discard ${out}, then draw `), `restocking says "${words}"`);
+  await page.click('[data-do="restock"]');
+  return { out };
+}
+
 async function playGame(players, seed, reasons) {
   const page = await open(`players=${players}&seed=${seed}&delay=0`);
   const rng = createRng(`clicks-${seed}`);
@@ -219,6 +241,7 @@ async function playGame(players, seed, reasons) {
     if (step === 'draft') await once('draft');
     if (step === 'action' && counts.turns >= 6) await once('turn');
     if (step === 'second' && counts.turns >= 3) await once('placing');
+    if (['build', 'restock'].includes(step)) await once(step);
     if (step === 'bury' && counts.turns >= 3) await once('scoring');
     if (step === 'beacon') await once('beacon');
     if (randomInt(rng, 6) === 0) await pressWrong(page, step, rng, reasons);
@@ -235,8 +258,13 @@ async function playGame(players, seed, reasons) {
       if (open.includes('scoreSettlement') && randomInt(rng, 2)) pick = 'scoreSettlement';
       await click(`.tb-act[data-action="${pick}"]`);
     } else if (step === 'card') await any('.tb-card:not(.tb-wait)');
-    else if (step === 'first' && await page.locator('[data-do="found"]').count() && randomInt(rng, 2)) await click('[data-do="found"]');
-    else if (step === 'rider') await any('.tb-card:not(.tb-used)');
+    else if (step === 'build') await any('[data-do="build"]');
+    else if (step === 'restock') {
+      const promised = await restock(page, (n) => randomInt(rng, n));
+      const text = await page.evaluate(() => window.ctl.history.filter((one) => one.type === 'turnEnded' && one.seat === window.ctl.humanSeat).at(-1).text);
+      must(promised.out ? text.includes(`${promised.out} card`) && text.includes('discarded') : /drawn/.test(text), `the restock was told as "${text}"`);
+      counts.turns += 1;
+    }
     else if (step === 'discard') await any('.tb-card');
     else if (['tower', 'first', 'second', 'squareTower'].includes(step)) {
       const n = await page.locator('.tb-lit').count();
@@ -244,8 +272,7 @@ async function playGame(players, seed, reasons) {
       const at = await centre(page, '.tb-lit', randomInt(rng, n));
       await page.mouse.click(at.x, at.y);
       must(!(await page.locator('.tb-tip[data-kind="bad"]:visible').count()), `a lit square was refused at ${step}`);
-    } else if (step === 'track') await any('.tb-tr:has(.tb-next)');
-    else if (step === 'payment') {
+    } else if (step === 'payment') {
       if (await page.locator('.tb-card:not(.tb-wait)').count()) await any('.tb-card:not(.tb-wait)');
       else await any('.tb-card');
       if (await stepOf(page) === 'payment') await any('.tb-card:not(.tb-used)');
@@ -296,7 +323,6 @@ async function pace() {
   if (await stepOf(page) !== 'action') await idle(page);
   await page.locator('.tb-act[data-action="playCard"]').click();
   await page.locator('.tb-card:not(.tb-wait)').first().click();
-  if (await stepOf(page) === 'found') await page.click('[data-do="no"]');
   if (await page.evaluate(() => window.ctl.step.piece.rotations?.length > 1)) {
     const before = await page.evaluate(() => window.ctl.rotation);
     const lit = await centre(page, '.tb-lit', 0);
@@ -342,9 +368,9 @@ async function pace() {
   await page.click('[data-action="playCard"]');
   must(await page.locator('.tb-recent').count() === 0, 'the marks stayed after you acted');
   await page.locator('.tb-card:not(.tb-wait)').first().click();
-  while (['first', 'second', 'tower', 'rider'].includes(await stepOf(page))) {
-    if (await stepOf(page) === 'rider') await page.locator('.tb-card:not(.tb-used)').first().click();
-    else { const lit = await centre(page, '.tb-lit', 0); await page.mouse.click(lit.x, lit.y); }
+  while (['first', 'second'].includes(await stepOf(page))) {
+    const lit = await centre(page, '.tb-lit', 0);
+    await page.mouse.click(lit.x, lit.y);
   }
   await page.click('[data-do="confirm"]');
   const skipped = Date.now();
@@ -383,7 +409,6 @@ async function touch() {
   must(await stepOf(page) === 'action', 'the second tap did not take it');
   await page.locator('.tb-act[data-action="playCard"]').tap();
   await page.locator('.tb-card:not(.tb-wait)').first().tap();
-  if (await stepOf(page) === 'found') await page.locator('[data-do="no"]').tap();
   at = await centre(page, '.tb-lit', 0);
   await page.touchscreen.tap(at.x, at.y);
   must(await stepOf(page) === 'first' && await page.locator('.tb-ghost').count() > 0, 'the first tap should show the tile');
@@ -450,7 +475,6 @@ async function keys() {
   await press('Enter');
   await tabTo('.tb-card:not(.tb-wait)');
   await press('Enter');
-  if (await stepOf(page) === 'found') { await tabTo('[data-do="no"]'); await press('Enter'); }
   const rotation = await page.evaluate(() => window.ctl.rotation);
   if (await page.evaluate(() => window.ctl.step.piece.rotations.length > 1)) {
     await press('r');
@@ -466,7 +490,6 @@ async function keys() {
   await press('Enter');
   await tabTo('.tb-card:not(.tb-wait)');
   await press('Enter');
-  if (await stepOf(page) === 'found') { await tabTo('[data-do="no"]'); await press('Enter'); }
   await onBoard('.tb-lit');
   await onBoard('.tb-lit');
   must(await stepOf(page) === 'confirm', 'the keyboard did not reach the confirm step');
@@ -515,7 +538,7 @@ async function walls() {
       const { ctl } = window;
       while (ctl.step.name !== 'confirm') {
         const legal = ctl.step.choices.filter((one) => one.legal);
-        ctl.choose((legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
+        ctl.choose((legal.find((one) => one.id === window.wantedAction()) ?? legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
       }
       ctl.confirm();
     } else {
@@ -795,7 +818,6 @@ async function tiltedTouch() {
   must(await stepOf(page) === 'action', 'the starting square was not taken by two taps');
   await page.locator('.tb-act[data-action="playCard"]').tap();
   await page.locator('.tb-card:not(.tb-wait)').first().tap();
-  if (await stepOf(page) === 'found') await page.locator('[data-do="no"]').tap();
   at = await centre(page, '.tb-lit', 0);
   await page.touchscreen.tap(at.x, at.y);
   must(await stepOf(page) === 'first' && await page.locator('.tb-ghost').count() > 0, 'the first tap should show the tile');
@@ -811,7 +833,7 @@ async function tiltedTouch() {
 
 // No card in hand shows what is wanted: all three are on offer, two at a time.
 async function twoCards() {
-  const page = await open('players=2&seed=pairs&delay=0');
+  const page = await open('players=2&seed=pairs-3&delay=0');
   await idle(page);
   const first = await centre(page, '.tb-spot', 0);
   await page.mouse.click(first.x, first.y);
@@ -831,7 +853,7 @@ async function twoCards() {
       }
       if (ctl.step.name === 'confirm') { ctl.confirm(); continue; }
       const legal = ctl.step.choices.filter((one) => one.legal);
-      ctl.choose((legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
+      ctl.choose((legal.find((one) => one.id === window.wantedAction()) ?? legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
     }
     return false;
   });
@@ -892,7 +914,6 @@ async function midTurn() {
   await page.keyboard.press('v');
   await rest(page);
   await page.locator('.tb-card:not(.tb-wait)').first().click();
-  if (await stepOf(page) === 'found') await page.click('[data-do="no"]');
   const lit = await checkGhosts(page, 'tilted, first building');
   let at = await centre(page, '.tb-lit', 0);
   await page.mouse.click(at.x, at.y);
@@ -916,7 +937,7 @@ async function midTurn() {
       if (ctl.step.name === 'action' && open.legal) return true;
       if (ctl.step.name === 'confirm') { ctl.confirm(); continue; }
       const legal = ctl.step.choices.filter((one) => one.legal);
-      ctl.choose((legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
+      ctl.choose((legal.find((one) => one.id === window.wantedAction()) ?? legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
     }
     return false;
   });
@@ -952,14 +973,20 @@ async function midTurn() {
   await both('building buried');
   console.log('view: card, buildings, payment, beacon and burial all survive changing the view');
 
-  // An upgrade brings the tracks out.
+  // Starting a settlement brings the tracks out, and marks the one going up.
   await page.click('[data-do="cancel"]');
-  if (await page.locator('.tb-act[data-action="upgradeTrack"]:not(.tb-off)').count()) {
-    await page.click('[data-action="upgradeTrack"]');
-    must(await page.locator('.tb-left .tb-tracks').isVisible(), 'no tracks to upgrade from in the table view');
-    await shots('tilted-upgrade');
+  if (await page.locator('.tb-act[data-action="startSettlement"]:not(.tb-off)').count()) {
+    await page.click('[data-action="startSettlement"]');
+    must(await page.locator('.tb-left .tb-tracks').isVisible(), 'no tracks beside a new settlement in the table view');
+    await page.locator('.tb-card:not(.tb-wait)').first().click();
+    await both('starting a settlement');
+    if (await stepOf(page) === 'build') await page.locator('[data-do="build"]').first().click();
+    must(await stepOf(page) === 'tower', 'choosing the building did not lead to the tower');
+    const raise = await page.evaluate(() => window.ctl.preview().raise?.track ?? null);
+    must(await page.locator('.tb-picked').count() === (raise ? 1 : 0), 'the step going up is not marked');
+    await shots('tilted-settling');
     await page.click('[data-do="cancel"]');
-    must(!(await page.locator('.tb-tracks').count()), 'the tracks stayed after the upgrade was dropped');
+    must(!(await page.locator('.tb-tracks').count()), 'the tracks stayed after the settlement was dropped');
   }
 
   // The clean picture, in both views.
@@ -1004,10 +1031,10 @@ const toScoring = (page, turns) => page.evaluate((least) => {
     if (ctl.waitingFor === 'bot') { ctl.playBot(); continue; }
     const { step } = ctl;
     if (step.name === 'action' && ctl.state.turnCount >= least && ctl.worth().filter((one) => one.total !== null).length >= 2
-      && ctl.cards()[0]?.legal && !ctl.cards()[0].founding) return true;
+      && ctl.cards()[0]?.legal && !ctl.cards()[0].startOnly) return true;
     if (step.name === 'confirm') { ctl.confirm(); continue; }
     const legal = step.choices.filter((one) => one.legal);
-    ctl.choose((legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
+    ctl.choose((legal.find((one) => one.id === window.wantedAction()) ?? legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
   }
   return false;
 }, turns);
@@ -1185,21 +1212,24 @@ async function aim() {
     await redraw(page);
     await page.keyboard.press('v');
     await rest(page);
-    // A building turn: the first square, the second, and a founding tower.
+    // A building turn: the first square and the second. Then a new settlement's tower and building.
     await page.click('[data-action="playCard"]');
     await page.locator('.tb-card:not(.tb-wait)').first().click();
-    if (await stepOf(page) === 'first') {
-      await check('first');
-      if (await page.locator('[data-do="found"]').count()) {
-        await page.click('[data-do="found"]');
-        await check('tower');
-        await page.click('[data-do="back"]');
-      }
-      const at = await centre(page, '.tb-lit', 0);
-      await page.mouse.click(at.x, at.y);
-      await check('second');
-    } else await check('tower');
+    await check('first');
+    let at = await centre(page, '.tb-lit', 0);
+    await page.mouse.click(at.x, at.y);
+    await check('second');
     await page.click('[data-do="cancel"]');
+    if (await page.locator('.tb-act[data-action="startSettlement"]:not(.tb-off)').count()) {
+      await page.click('[data-action="startSettlement"]');
+      await page.locator('.tb-card:not(.tb-wait)').first().click();
+      if (await stepOf(page) === 'build') await page.locator('[data-do="build"]').first().click();
+      await check('tower');
+      at = await centre(page, '.tb-lit', 0);
+      await page.mouse.click(at.x, at.y);
+      await check('first');
+      await page.click('[data-do="cancel"]');
+    }
     // A scoring, to the square tower.
     await page.evaluate(() => {
       const { ctl } = window;
@@ -1250,7 +1280,7 @@ async function motion() {
         if (ctl.step.name === 'action' && ready && rich) return rich.id;
         if (ctl.step.name === 'confirm') { ctl.confirm(); continue; }
         const legal = ctl.step.choices.filter((one) => one.legal);
-        ctl.choose((legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
+        ctl.choose((legal.find((one) => one.id === window.wantedAction()) ?? legal.find((one) => one.id === 'playCard') ?? legal[0]).id);
       }
       return null;
     });
@@ -1362,7 +1392,6 @@ async function frames() {
     if (name === 'tilted') { await page.keyboard.press('v'); await rest(page); }
     await page.click('[data-action="playCard"]');
     await page.locator('.tb-card:not(.tb-wait)').first().click();
-    if (await stepOf(page) === 'found') await page.click('[data-do="no"]');
     const squares = await squareMiddles(page);
     const lit = await page.evaluate(() => [...document.querySelectorAll('.tb-lit')].map((n) => `${n.dataset.x},${n.dataset.y}`));
     const spots = squares.filter((one) => lit.includes(`${one.x},${one.y}`)).slice(0, 20);

@@ -7,18 +7,15 @@ import {
   buildBoardView,
   cardShowsType,
   distinctRotations,
-  isCardPlayable,
   legalPlacements,
+  legalRestockActions,
   legalSquareTowerSquares,
-  legalTowerPlacements,
-  legalUpgradeActions,
-  paymentRejection,
+  legalStarts,
+  otherType,
   placementCells,
   TYPE_INDEX,
   undoFromView,
-  undoTowerFromView,
 } from '../engine/game.js';
-import { BUILDING_IDS } from '../engine/rules.js';
 import { beaconCard } from './beacons.js';
 import {
   beaconReason,
@@ -26,21 +23,25 @@ import {
   buryReason,
   cardReason,
   makeReason,
+  mustJoinTower,
+  noStartReason,
   placementReason,
   secondWontFit,
   settlementReason,
   squareTowerReason,
-  towerBlocksCard,
+  startWontFit,
+  towerBlocksBuilding,
   towerReason,
 } from './reasons.js';
-import { PROMPTS, aBuilding, cardName, list, nameOf } from './text.js';
+import { PROMPTS, cardName, list, nameOf } from './text.js';
 
-export const ACTIONS = ['playCard', 'upgradeTrack', 'scoreSettlement', 'discardPass'];
+export const ACTIONS = ['playCard', 'startSettlement', 'scoreSettlement', 'restock', 'discardPass'];
 
 const ACTION_LABELS = {
   playCard: 'Play a card',
-  upgradeTrack: 'Upgrade a track',
+  startSettlement: 'Start a settlement',
   scoreSettlement: 'Score a settlement',
+  restock: 'Restock your hand',
   discardPass: 'Discard a card',
 };
 
@@ -49,7 +50,7 @@ export const placementId = (x, y, rotation) => `${x},${y},${rotation}`;
 const cardById = (state, seat, id) => state.players[seat].hand.find((card) => card.id === id);
 const choice = (id, label, why, extra = {}) => ({ id, label, legal: !why, reason: why ?? null, ...extra });
 
-/** The choices so far as one object: { action, card, found, tower, ... }. */
+/** The choices so far as one object: { action, card, build, tower, ... }. */
 export function selectionOf(picks) {
   return Object.fromEntries(picks.map((pick) => [pick.step, pick.value]));
 }
@@ -59,38 +60,9 @@ export function viewWith(state, seat, sel) {
   const view = buildBoardView(state);
   if (sel.tower) applyTowerToView(view, seat, sel.tower.y * view.width + sel.tower.x);
   if (sel.first) {
-    const card = cardById(state, seat, sel.card);
-    applyToView(view, seat, TYPE_INDEX[card.first], sel.first.cells, sel.first.settlementIndex);
+    applyToView(view, seat, TYPE_INDEX[sel.first.type], sel.first.cells, sel.first.settlementIndex);
   }
   return view;
-}
-
-function towerSquaresFor(state, view, seat, card, onlyOne) {
-  const out = [];
-  if (state.players[seat].hand.length < 2) return out;
-  for (const spot of legalTowerPlacements(state, seat, { view })) {
-    applyTowerToView(view, seat, spot.cell);
-    const fits = isCardPlayable(state, seat, card, { view });
-    undoTowerFromView(view, seat, spot.cell);
-    if (fits) out.push(spot);
-    if (fits && onlyOne) break;
-  }
-  return out;
-}
-
-function foundReason(state, view, seat, card) {
-  if (state.players[seat].hand.length < 2) {
-    return makeReason('noSpareCard', 'Founding costs 1 extra card, and this is your last one.');
-  }
-  if (state.players[seat].towersRemaining <= 0) {
-    return makeReason('noTowerStock', 'You have no round towers left.');
-  }
-  if (!legalTowerPlacements(state, seat, { view, limit: 1 }).length) {
-    return makeReason('noFoundingSquare', 'There is nowhere to found a settlement.');
-  }
-  return towerSquaresFor(state, view, seat, card, true).length
-    ? null
-    : makeReason('cardWontFit', 'Wherever the tower goes, the card’s two buildings would not both fit.');
 }
 
 /** Second placements still open after `first`, or whether there is at least one. */
@@ -103,57 +75,73 @@ function secondFits(state, view, seat, card, first) {
   return fits;
 }
 
-function cardStep(state, seat, view) {
-  const choices = state.players[seat].hand.map((card) => {
-    const plainReason = cardReason(state, view, seat, card);
-    const playable = !plainReason || towerSquaresFor(state, view, seat, card, true).length > 0;
-    // `founding`: it fits only after founding, and `why` says which rule is in the way.
-    return choice(card.id, cardName(card), playable ? null : plainReason, {
-      card, founding: Boolean(plainReason && playable), why: plainReason,
-    });
-  });
-  return { kind: 'list', prompt: PROMPTS.card(), choices };
+function cardStep(state, seat, view, sel) {
+  const { hand } = state.players[seat];
+  if (sel.action !== 'startSettlement') {
+    const choices = hand.map((card) => choice(card.id, cardName(card), cardReason(state, view, seat, card), { card }));
+    return { kind: 'list', prompt: PROMPTS.card(), choices };
+  }
+  const starts = legalStarts(state, seat, { view });
+  const none = noStartReason(state, view, seat);
+  const choices = hand.map((card) => choice(
+    card.id,
+    cardName(card),
+    starts.some((one) => one.card.id === card.id) ? null : none ?? startWontFit([card.first, card.second]),
+    { card },
+  ));
+  return { kind: 'list', prompt: PROMPTS.startCard(), choices };
 }
 
-/** The hand with what each card can do, at any point of the turn's start. */
-export function cardChoices(state, seat) {
-  return cardStep(state, seat, buildBoardView(state)).choices;
+/**
+ * The hand with what each card can do. Before an action is chosen a card is
+ * legal if it can be played or can start a settlement; `startOnly` marks one
+ * that can only start, and `why` says what stops it being played.
+ */
+export function cardChoices(state, seat, action) {
+  const view = buildBoardView(state);
+  const plays = cardStep(state, seat, view, { action }).choices;
+  if (action) return plays;
+  const starts = cardStep(state, seat, view, { action: 'startSettlement' }).choices;
+  return plays.map((one, i) => ({
+    ...one,
+    legal: one.legal || starts[i].legal,
+    reason: starts[i].legal ? null : one.reason,
+    startOnly: !one.legal && starts[i].legal,
+    why: one.reason,
+  }));
 }
 
-function foundStep(state, seat, view, sel) {
+const startsWith = (state, seat, view, sel, type) => legalStarts(state, seat, { view })
+  .filter((one) => one.card.id === sel.card && one.placement.type === type);
+
+/** Which building goes down. The other one goes up. */
+function buildStep(state, seat, view, sel) {
   const card = cardById(state, seat, sel.card);
-  const no = cardReason(state, view, seat, card);
-  const yes = foundReason(state, view, seat, card);
-  const step = {
-    kind: 'list',
-    prompt: PROMPTS.found(),
-    choices: [
-      choice('no', 'Just play the card', no),
-      choice('yes', 'Found a settlement first', yes),
-    ],
-  };
-  if (yes) return { ...step, auto: 'no', note: `You cannot found a settlement this turn. ${yes.text}` };
-  if (no) return { ...step, auto: 'yes', note: `${no.text} This card needs a new settlement.` };
-  return step;
+  const types = [card.first, card.second];
+  const choices = types.map((type) => {
+    const raises = otherType(card, type);
+    const at = state.players[seat].tracks[raises];
+    const curve = state.config.tracks.curves[raises];
+    const up = at + 1 < curve.length ? `${nameOf(raises)} goes from ${curve[at]} to ${curve[at + 1]}` : `${nameOf(raises)} is already at the top`;
+    return choice(
+      type,
+      `Build the ${nameOf(type)}. ${up}.`,
+      startsWith(state, seat, view, sel, type).length ? null : startWontFit([type]),
+      { type, raises, from: curve[at], to: curve[at + 1] ?? null },
+    );
+  });
+  const step = { kind: 'list', prompt: PROMPTS.build(), choices };
+  const open = choices.filter((one) => one.legal);
+  return open.length === 1
+    ? { ...step, auto: open[0].id, note: `Only the ${nameOf(open[0].type)} fits beside a new tower, so the ${nameOf(open[0].raises)} is the one that goes up.` }
+    : step;
 }
 
 function towerStep(state, seat, view, sel) {
-  const card = cardById(state, seat, sel.card);
-  const choices = towerSquaresFor(state, view, seat, card, false).map((spot) =>
+  const spots = new Map(startsWith(state, seat, view, sel, sel.build).map(({ spot }) => [spot.cell, spot]));
+  const choices = [...spots.values()].map((spot) =>
     choice(squareId(spot.x, spot.y), 'Round tower', null, { x: spot.x, y: spot.y, cells: [spot.cell] }));
   return { kind: 'board', piece: { kind: 'tower', shape: 'round' }, prompt: PROMPTS.tower(), choices };
-}
-
-function riderStep(state, seat, view, sel) {
-  const others = state.players[seat].hand.filter((card) => card.id !== sel.card);
-  const step = {
-    kind: 'list',
-    prompt: PROMPTS.rider(),
-    choices: others.map((card) => choice(card.id, cardName(card), null, { card })),
-  };
-  return others.length === 1
-    ? { ...step, auto: others[0].id, note: `You discard ${cardName(others[0])} to found the settlement.` }
-    : step;
 }
 
 function placementChoice(placement) {
@@ -166,38 +154,22 @@ function placementChoice(placement) {
 function buildingStep(which) {
   return (state, seat, view, sel) => {
     const card = cardById(state, seat, sel.card);
-    const type = card[which];
+    const starting = sel.action === 'startSettlement';
+    const type = starting ? sel.build : card[which];
     let placements = legalPlacements(state, seat, type, { view });
-    if (which === 'first') {
+    if (starting) {
+      // The new tower is the last one put on the board.
+      placements = placements.filter((one) => one.settlementIndex === view.settlements.length - 1);
+    } else if (which === 'first') {
       placements = placements.filter((one) => secondFits(state, view, seat, card, one));
     }
     return {
       kind: 'board',
       piece: { kind: 'building', type, rotations: distinctRotations(type) },
-      prompt: PROMPTS[which]({ type }),
+      prompt: starting ? PROMPTS.startBuilding({ type }) : PROMPTS[which]({ type }),
       choices: placements.map(placementChoice),
     };
   };
-}
-
-function trackStep(state, seat) {
-  const player = state.players[seat];
-  const { curves, steps } = state.config.tracks;
-  const payable = new Set(legalUpgradeActions(state, seat).map((action) => action.track));
-  const choices = BUILDING_IDS.map((type) => {
-    const at = player.tracks[type];
-    let why = null;
-    if (at >= steps - 1) why = makeReason('trackAtTop', `Your ${nameOf(type)} track is already at the top.`);
-    else if (!payable.has(type)) {
-      why = makeReason('noPayment', `Your card does not show ${aBuilding(type)}.`);
-    }
-    return choice(type, nameOf(type), why, {
-      type,
-      from: { step: at + 1, value: curves[type][at] },
-      to: at >= steps - 1 ? null : { step: at + 2, value: curves[type][at + 1] },
-    });
-  });
-  return { kind: 'list', prompt: PROMPTS.track(), choices };
 }
 
 /** Single cards and pairs. `test(cards)` returns a reason or null. */
@@ -214,20 +186,6 @@ function paymentChoices(state, seat, test) {
       test(cards),
       { cards, pair: cards.length === 2 },
     ));
-}
-
-function payUpgradeStep(state, seat, view, sel) {
-  const type = sel.track;
-  return {
-    kind: 'list',
-    prompt: PROMPTS.payUpgrade({ type }),
-    choices: paymentChoices(state, seat, (cards) => {
-      const payment = { cardIds: cards.map((card) => card.id), type, converted: cards.length === 2 };
-      return paymentRejection(state, seat, type, payment)
-        ? makeReason('typeNotOnCard', `This card does not show ${aBuilding(type)}. Any two cards also pay.`)
-        : null;
-    }),
-  };
 }
 
 function settlementStep(state, seat, view) {
@@ -313,6 +271,21 @@ function squareTowerStep(state, seat, view, sel) {
   };
 }
 
+/** Every set of cards that may go back. Its id is their ids, or 'none'. */
+function restockStep(state, seat) {
+  const { hand } = state.players[seat];
+  return {
+    kind: 'list',
+    prompt: PROMPTS.restock(),
+    choices: legalRestockActions(state, seat).map(({ cardIds }) => {
+      const cards = cardIds.map((id) => cardById(state, seat, id));
+      const draws = Math.min(state.config.hand.drawTo - hand.length + cards.length, state.deck.length);
+      const label = cards.length ? `Discard ${list(cards.map(cardName))}. Draw ${draws}.` : `Keep every card. Draw ${draws}.`;
+      return choice(cardIds.join('+') || 'none', label, null, { cards, draws });
+    }),
+  };
+}
+
 function discardStep(state, seat) {
   return {
     kind: 'list',
@@ -351,17 +324,14 @@ export function actionChoices(state, seat, view = buildBoardView(state)) {
   const why = {};
 
   why.playCard = empty
-    ?? (cardStep(state, seat, view).choices.some((one) => one.legal)
+    ?? (cardStep(state, seat, view, {}).choices.some((one) => one.legal)
       ? null
       : makeReason('noCardFits', 'None of your cards fits. You must be able to place both buildings.'));
 
-  why.upgradeTrack = empty;
-  if (!empty && !legalUpgradeActions(state, seat).length) {
-    const tops = trackStep(state, seat).choices.every((one) => one.reason?.code === 'trackAtTop');
-    why.upgradeTrack = tops
-      ? makeReason('trackAtTop', 'All your tracks are at the top.')
-      : makeReason('noPayment', 'Your card shows no track that you can still move up.');
-  }
+  why.startSettlement = empty ?? noStartReason(state, view, seat)
+    ?? (legalStarts(state, seat, { view, limit: 1 }).length
+      ? null
+      : makeReason('noCardFits', 'None of your buildings would fit beside a new tower.'));
 
   why.scoreSettlement = empty;
   if (!empty) {
@@ -376,7 +346,9 @@ export function actionChoices(state, seat, view = buildBoardView(state)) {
     }
   }
 
-  const possible = !why.playCard || !why.upgradeTrack || !why.scoreSettlement;
+  why.restock = legalRestockActions(state, seat).length ? null : makeReason('deckEmpty', 'The deck is empty.');
+
+  const possible = ACTIONS.some((id) => id !== 'discardPass' && !why[id]);
   why.discardPass = possible
     ? makeReason('otherActionPossible', 'You may only discard when no other action is possible.')
     : null;
@@ -393,14 +365,12 @@ function nextName(state, seat, sel) {
   switch (sel.action) {
     case undefined:
       return 'action';
-    case 'playCard': {
-      const order = sel.found === 'yes'
-        ? ['card', 'found', 'tower', 'rider', 'first', 'second']
-        : ['card', 'found', 'first', 'second'];
-      return order.find((name) => sel[name] === undefined) ?? 'confirm';
-    }
-    case 'upgradeTrack':
-      return ['track', 'payment'].find((name) => sel[name] === undefined) ?? 'confirm';
+    case 'playCard':
+      return ['card', 'first', 'second'].find((name) => sel[name] === undefined) ?? 'confirm';
+    case 'startSettlement':
+      return ['card', 'build', 'tower', 'first'].find((name) => sel[name] === undefined) ?? 'confirm';
+    case 'restock':
+      return sel.restock === undefined ? 'restock' : 'confirm';
     case 'scoreSettlement':
       return ['settlement', 'payment', 'beacon', 'bury', 'squareTower']
         .find((name) => sel[name] === undefined) ?? 'confirm';
@@ -412,16 +382,16 @@ function nextName(state, seat, sel) {
 const BUILDERS = {
   action: actionStep,
   card: cardStep,
-  found: foundStep,
+  build: buildStep,
   tower: towerStep,
-  rider: riderStep,
   first: buildingStep('first'),
   second: buildingStep('second'),
-  track: trackStep,
   settlement: settlementStep,
+  payment: payScoreStep,
   beacon: beaconStep,
   bury: buryStep,
   squareTower: squareTowerStep,
+  restock: restockStep,
   discard: discardStep,
   confirm: (state, seat, view, sel) => ({
     kind: 'confirm',
@@ -436,10 +406,7 @@ export function nextStep(state, seat, picks) {
   const sel = selectionOf(picks);
   const name = nextName(state, seat, sel);
   const view = viewWith(state, seat, sel);
-  const build = name === 'payment'
-    ? (sel.action === 'upgradeTrack' ? payUpgradeStep : payScoreStep)
-    : BUILDERS[name];
-  return { name, ...build(state, seat, view, sel) };
+  return { name, ...BUILDERS[name](state, seat, view, sel) };
 }
 
 /** What a pick stores: board picks keep their squares, others keep their id. */
@@ -467,7 +434,7 @@ export function probeSquare(state, seat, picks, step, x, y, rotation, snap) {
     const found = step.choices.find((one) => one.x === x && one.y === y) ?? null;
     if (found) return { legal: true, choice: found, piece, reason: null };
     const why = step.name === 'tower'
-      ? towerReason(state, view, seat, cell) ?? towerBlocksCard()
+      ? towerReason(state, view, seat, cell) ?? towerBlocksBuilding(sel.build)
       : squareTowerReason(state, view, seat, cell, view.settlementIndexById.get(sel.settlement));
     return { legal: false, choice: null, piece, reason: why };
   }
@@ -490,8 +457,8 @@ export function probeSquare(state, seat, picks, step, x, y, rotation, snap) {
   }
 
   const cells = placementCells(state.board, type, turned, x, y) ?? (inside ? [cell] : []);
-  const card = cardById(state, seat, sel.card);
-  const why = placementReason(state, view, seat, type, turned, x, y) ?? secondWontFit(card.second);
+  const why = placementReason(state, view, seat, type, turned, x, y)
+    ?? (sel.action === 'startSettlement' ? mustJoinTower(type) : secondWontFit(cardById(state, seat, sel.card).second));
   const turnHelps = inside && covering.length > 0
     && covering.every((one) => one.rotation !== turned);
   return {
@@ -507,25 +474,20 @@ export function probeSquare(state, seat, picks, step, x, y, rotation, snap) {
 export function toAction(state, seat, picks) {
   const sel = selectionOf(picks);
   const view = buildBoardView(state);
+  const place = ({ type, rotation, x, y }) => ({ type, rotation, x, y });
   switch (sel.action) {
-    case 'playCard': {
-      const place = ({ type, rotation, x, y }) => ({ type, rotation, x, y });
+    case 'playCard':
       return {
         kind: 'playCard',
         cardId: sel.card,
         first: place(sel.first),
         second: place(sel.second),
-        found: sel.found === 'yes' ? { ...sel.tower, cardIds: [sel.rider] } : null,
+        found: null,
       };
-    }
-    case 'upgradeTrack': {
-      const cardIds = sel.payment.split('+');
-      return {
-        kind: 'upgradeTrack',
-        track: sel.track,
-        payment: { cardIds, type: sel.track, converted: cardIds.length === 2 },
-      };
-    }
+    case 'startSettlement':
+      return { kind: 'startSettlement', cardId: sel.card, tower: { ...sel.tower }, building: place(sel.first) };
+    case 'restock':
+      return { kind: 'restock', cardIds: sel.restock === 'none' ? [] : sel.restock.split('+') };
     case 'scoreSettlement': {
       const payment = scorePayment(state, seat, view, sel);
       if (payment.converted) {

@@ -8,9 +8,13 @@ import {
   isCardPlayable,
   legalCardPlayActions,
   legalCardPlays,
+  legalRestockActions,
   legalScoreActions,
+  legalStarts,
   legalTowerPlacements,
   legalUpgradeActions,
+  startAction,
+  startsAreActions,
   turnOptions,
   undoTowerFromView,
 } from '../../engine/game.js';
@@ -19,6 +23,7 @@ export const NODE_NAMES = [
   'action',
   'card',
   'found',
+  'building',
   'towerSquare',
   'rider',
   'first',
@@ -31,6 +36,7 @@ export const NODE_NAMES = [
   'squareTower',
   'trackChoice',
   'discard',
+  'restock',
 ];
 
 export const CARD_PLAY_NODES = ['action', 'card', 'found', 'towerSquare', 'rider', 'first', 'second'];
@@ -68,6 +74,27 @@ function combinations(items, k) {
   return out;
 }
 
+function askStart(state, playerId, view, ask) {
+  const kind = 'startSettlement';
+  const all = legalStarts(state, playerId, { view });
+  if (!all.length) return null;
+  const order = new Map(state.players[playerId].hand.map((card, i) => [card.id, i]));
+  const cards = groupBy(all, (one) => one.card.id)
+    .sort((a, b) => order.get(a[0].card.id) - order.get(b[0].card.id))
+    .map((starts) => ({ card: starts[0].card, plain: false, canFound: true, starts }));
+  const picked = ask('card', cards, { state, playerId, view, kind });
+  const { card } = picked;
+  const types = groupBy(picked.starts, (one) => one.placement.type)
+    .sort((a) => (a[0].placement.type === card.first ? -1 : 1));
+  const typed = ask('building', types, { state, playerId, view, kind, card });
+  const spots = groupBy(typed, (one) => one.spot.cell).map((starts) => ({ ...starts[0].spot, starts }));
+  const spot = ask('towerSquare', spots, { state, playerId, view, kind, card, spots });
+
+  const places = spot.starts.map((one) => [{ first: one.placement, start: one }]);
+  const place = ask('first', places, { state, playerId, view, kind, card, spot });
+  return startAction(place[0].start);
+}
+
 export function walkTurn(state, playerId, opts) {
   const view = opts.view ?? buildBoardView(state);
   const choose = opts.choose;
@@ -93,9 +120,11 @@ export function walkTurn(state, playerId, opts) {
   if (!kinds) {
     kinds = [];
     if (legalCardPlayActions(state, playerId, { view, limit: 1 }).length) kinds.push('playCard');
+    if (legalStarts(state, playerId, { view, limit: 1 }).length) kinds.push('startSettlement');
     upgrades = legalUpgradeActions(state, playerId);
     if (upgrades.length) kinds.push('upgradeTrack');
     if (legalScoreActions(state, playerId, { view, limit: 1 }).length) kinds.push('scoreSettlement');
+    if (legalRestockActions(state, playerId).length) kinds.push('restock');
 
     if (!kinds.length) kinds.push('discardPass');
   }
@@ -103,6 +132,15 @@ export function walkTurn(state, playerId, opts) {
 
   const kind = ask('action', kinds, { state, playerId, view });
   if (kind === null) return null;
+
+  if (kind === 'startSettlement') {
+    const action = askStart(state, playerId, view, ask);
+    return action && { action, nodes, kind };
+  }
+  if (kind === 'restock') {
+    const action = ask('restock', legalRestockActions(state, playerId), { state, playerId, view, kind });
+    return { action, nodes, kind };
+  }
 
   if (kind === 'discardPass') {
     const options = player.hand.length
@@ -138,7 +176,7 @@ export function walkTurn(state, playerId, opts) {
 
   const riderCost = founderRiderCost(state.config);
   const spotsAll = legalTowerPlacements(state, playerId, { view });
-  const stockAllowsFounding = spotsAll.length > 0 && player.hand.length >= 1 + riderCost;
+  const stockAllowsFounding = !startsAreActions(state) && spotsAll.length > 0 && player.hand.length >= 1 + riderCost;
 
   const playableWithTower = (card, spot) => {
     applyTowerToView(view, playerId, spot.cell);
@@ -242,8 +280,10 @@ export function walkTurnBrute(state, playerId, opts) {
   const options = turnOptions(state, playerId, { view });
   const buckets = {
     playCard: options.playCard,
+    startSettlement: options.startSettlement,
     upgradeTrack: options.upgradeTrack,
     scoreSettlement: options.scoreSettlement,
+    restock: options.restock,
     discardPass: options.discardPass,
   };
   const kinds = ACTION_KINDS.filter((k) => buckets[k].length);
@@ -251,6 +291,8 @@ export function walkTurnBrute(state, playerId, opts) {
   const kind = ask('action', kinds, { state, playerId, view });
   let live = buckets[kind];
 
+  if (kind === 'startSettlement') return { action: askStart(state, playerId, view, ask), nodes, kind };
+  if (kind === 'restock') return { action: ask('restock', live, {}), nodes, kind };
   if (kind === 'discardPass') return { action: ask('discard', live, {}), nodes, kind };
 
   if (kind === 'upgradeTrack') {

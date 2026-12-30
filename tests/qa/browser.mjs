@@ -303,13 +303,17 @@ async function keys() {
     if (step === 'draft') await square('.tb-spot');
     else if (step === 'action') {
       const open = await page.locator('.tb-act').evaluateAll((all) => all.map((one) => !one.classList.contains('tb-off')));
-      const want = open[2] && roll(2) ? 2 : open[0] && roll(3) ? 0 : open.indexOf(true);
+      const want = open[2] && roll(2) ? 2 : open[1] && roll(2) ? 1 : open[0] && roll(3) ? 0 : open.indexOf(true);
       await activate('.tb-act', want);
     } else if (step === 'card') await choose('.tb-card:not(.tb-flying):not(.tb-wait)');
-    else if (step === 'rider') await choose('.tb-card:not(.tb-flying):not(.tb-used)');
+    else if (step === 'build') await choose('[data-do="build"]');
+    else if (step === 'restock') {
+      await choose('.tb-card:not(.tb-flying)');
+      await activate('[data-do="restock"]');
+      turns += 1;
+    }
     else if (step === 'discard') await choose('.tb-card:not(.tb-flying)');
     else if (['tower', 'first', 'second', 'squareTower'].includes(step)) await square('.tb-lit');
-    else if (step === 'track') await choose('.tb-tr:has(.tb-next)');
     else if (step === 'payment') {
       await choose(await page.locator('.tb-card:not(.tb-flying):not(.tb-wait)').count() ? '.tb-card:not(.tb-flying):not(.tb-wait)' : '.tb-card:not(.tb-flying)');
       if (await stepOf(page) === 'payment') await choose('.tb-card:not(.tb-flying):not(.tb-used)');

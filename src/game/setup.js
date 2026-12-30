@@ -2,17 +2,17 @@
 // Everything here sits outside the rules engine and only prepares its state.
 
 import { createGame, foundSettlement, cellIndex } from '../engine/game.js';
-import { TABLE_V2 } from '../engine/rules.js';
+import { TABLE_V3 } from '../engine/rules.js';
 import { createRng, randomInt } from '../engine/rng.js';
 import { BOARDS, TOKEN_KINDS } from './boards.js';
 import { BEACON_CARDS } from './beacons.js';
 
 export const PLAYER_COLOURS = ['red', 'blue', 'black', 'white'];
 
-/** Settings passed to the engine: the track values and the beacon cards. */
+/** Settings passed to the engine: the turn, the track values and the beacon cards. */
 export function gameConfig() {
   return {
-    ...TABLE_V2.overrides,
+    ...TABLE_V3.overrides,
     label: 'segovia-web',
     beacons: { cardBonuses: BEACON_CARDS.map((card) => card.bonus) },
   };

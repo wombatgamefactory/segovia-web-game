@@ -1,6 +1,6 @@
 import { foundSettlement, placeBuilding } from '../src/engine/game.js';
 import { createRng, randomInt } from '../src/engine/rng.js';
-import { createController, resumeController } from '../src/game/controller.js';
+import { SAVE_VERSION, createController, resumeController } from '../src/game/controller.js';
 import { setUpGame, takeStartingSpot } from '../src/game/setup.js';
 
 export const LEVELS = [
@@ -70,7 +70,7 @@ export function hand(state, seat, ...pairs) {
 
 export function controllerFor(state) {
   return resumeController({
-    version: 1,
+    version: SAVE_VERSION,
     state,
     botRngs: state.players.map((_, seat) => createRng(`bot${seat}`)),
     picks: [],

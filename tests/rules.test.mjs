@@ -205,7 +205,7 @@ test('placing: each refusal names the rule', () => {
   tile(state, 0, 'veraCruz', 4, 7);
   hand(state, 0, ['veraCruz', 'cathedral'], ['market', 'cathedral'], ['cathedral', 'alcazar']);
   const ctl = controllerFor(state);
-  choose(ctl, 'playCard', 'h01', 'no');
+  choose(ctl, 'playCard', 'h01');
   assert.equal(ctl.step.name, 'first');
   assert.match(ctl.step.prompt, /Place the Vera Cruz/);
 
@@ -221,7 +221,7 @@ test('placing: each refusal names the rule', () => {
   assert.ok(ctl.probe(4, 2).legal);
 
   ctl.cancel();
-  choose(ctl, 'playCard', 'h03', 'no');
+  choose(ctl, 'playCard', 'h03');
   assert.equal(refusal(ctl, 4, 5, 90).code, 'twoSettlements');
   assert.match(refusal(ctl, 12, 3, 0).text, /edge of the board/);
 });
@@ -234,8 +234,7 @@ test('scored settlements take no more buildings', () => {
   hand(state, 0, ['market', 'veraCruz']);
   const ctl = controllerFor(state);
   choose(ctl, 'playCard', 'h01');
-  assert.equal(ctl.step.name, 'first', 'founding is skipped with a note');
-  assert.match(ctl.step.notes[0], /last one/);
+  assert.equal(ctl.step.name, 'first');
   assert.match(refusal(ctl, 4, 3).text, /has been scored/);
 });
 
@@ -248,8 +247,6 @@ test('both buildings must fit', () => {
   token(state, 1, 1, 2);
   hand(state, 0, ['market', 'veraCruz'], ['alcazar', 'market'], ['veraCruz', 'cathedral']);
   const ctl = controllerFor(state);
-  choose(ctl, 'upgradeTrack');
-  ctl.cancel();
   const play = ctl.step.choices.find((c) => c.id === 'playCard');
   assert.equal(play.legal, false);
   assert.match(play.reason.text, /place both/);
@@ -277,7 +274,7 @@ test('a first building that strands the second is refused', () => {
   assert.ok(tight.probe(1, 0).legal);
 });
 
-test('founding: refusals in rulebook order, then the turn', () => {
+test('starting a settlement: refusals in rulebook order, then the turn', () => {
   const state = emptyTable(3);
   tower(state, 0, 4, 4);
   tile(state, 0, 'cathedral', 5, 4);
@@ -287,7 +284,10 @@ test('founding: refusals in rulebook order, then the turn', () => {
   token(state, 10, 2, 3);
   hand(state, 0, ['veraCruz', 'market'], ['market', 'veraCruz'], ['alcazar', 'aqueduct']);
   const ctl = controllerFor(state);
-  choose(ctl, 'playCard', 'h01', 'yes');
+  choose(ctl, 'startSettlement', 'h01');
+  assert.equal(ctl.step.name, 'build');
+  assert.deepEqual(ctl.step.choices.map((c) => [c.id, c.raises, c.from, c.to]), [['veraCruz', 'market', 2, 3], ['market', 'veraCruz', 2, 3]]);
+  choose(ctl, 'veraCruz');
   assert.equal(ctl.step.name, 'tower');
   assert.equal(refusal(ctl, 1, 1).code, 'towerNoRivalContact');
   assert.equal(refusal(ctl, 5, 5).code, 'towerNoRivalContact', 'own contact is a later rule');
@@ -296,19 +296,64 @@ test('founding: refusals in rulebook order, then the turn', () => {
   assert.equal(refusal(ctl, 7, 4).code, 'towerOwnBuildingContact');
   assert.equal(refusal(ctl, 10, 2).code, 'occupied');
   choose(ctl, { x: 8, y: 5 });
-  assert.equal(ctl.step.name, 'rider');
-  assert.deepEqual(ctl.step.choices.map((c) => c.id), ['h02', 'h03']);
-  choose(ctl, 'h03', { x: 4, y: 3 }, { x: 8, y: 6 });
-  assert.deepEqual(ctl.pending.map((p) => p.kind), ['tower', 'building', 'building']);
-  assert.match(ctl.preview().text, /1 building\./);
+  assert.equal(ctl.step.name, 'first');
+  assert.match(ctl.step.prompt, /must touch your new tower/);
+  assert.equal(refusal(ctl, 4, 3).code, 'notAtNewTower', 'it fits the old settlement, but must join the new one');
+  choose(ctl, { x: 8, y: 6 });
+  assert.deepEqual(ctl.pending.map((p) => p.kind), ['tower', 'building']);
+  assert.match(ctl.preview().text, /1 building\. Each Market will score 3 instead of 2/);
   const { events } = ctl.confirm();
   assert.deepEqual(events.map((e) => e.type), [
-    'cardsSpent', 'cardsSpent', 'towerPlaced', 'tilePlaced', 'tilePlaced', 'cardDrawn', 'cardDrawn', 'turnEnded', 'turnStarted',
+    'cardsSpent', 'towerPlaced', 'tilePlaced', 'trackAdvanced', 'cardDrawn', 'turnEnded', 'turnStarted',
   ]);
-  const [, , placed, one, two] = events;
-  assert.notEqual(one.settlementId, placed.settlementId);
-  assert.equal(two.settlementId, placed.settlementId);
-  assert.equal(events.find((e) => e.type === 'turnEnded').caption, 'You found a settlement and place a Vera Cruz and a Market.');
+  const [, placed, one, up] = events;
+  assert.equal(one.settlementId, placed.settlementId);
+  assert.deepEqual([up.track, up.to], ['market', { step: 2, value: 3 }]);
+  assert.deepEqual([ctl.state.players[0].tracks.market, ctl.state.players[0].tracks.veraCruz], [1, 0]);
+  assert.equal(events.find((e) => e.type === 'turnEnded').caption, 'You start a settlement with a Vera Cruz and raise Market to 3.');
+});
+
+test('starting a settlement: a full track, a building that cannot fit, and no towers left', () => {
+  const state = emptyTable(2);
+  tower(state, 0, 1, 1);
+  tower(state, 1, 9, 4);
+  tile(state, 1, 'market', 8, 4);
+  hand(state, 0, ['market', 'alcazar']);
+  state.players[0].tracks.market = 4;
+  const ctl = controllerFor(state);
+  choose(ctl, 'startSettlement', 'h01');
+  const market = ctl.step.choices.find((c) => c.id === 'alcazar');
+  assert.equal(market.to, null);
+  assert.match(market.label, /already at the top/);
+  choose(ctl, 'alcazar', { x: 7, y: 4 });
+  choose(ctl, ctl.step.choices[0].id);
+  assert.equal(ctl.preview().raise, null);
+  const { events } = ctl.confirm();
+  assert.ok(!events.some((e) => e.type === 'trackAdvanced'));
+  assert.equal(events.find((e) => e.type === 'turnEnded').caption, 'You start a settlement with an Alcázar.');
+
+  // No Alcázar left: the Market is the only one that can be built, so it is not asked.
+  state.players[0].piecesRemaining.alcazar = 0;
+  const forced = controllerFor(state);
+  choose(forced, 'startSettlement', 'h01');
+  assert.equal(forced.step.name, 'tower');
+  assert.match(forced.step.notes[0], /Only the Market fits/);
+  state.players[0].towersRemaining = 0;
+  const start = controllerFor(state).actions().find((a) => a.id === 'startSettlement');
+  assert.match(start.reason.text, /no round towers left/);
+});
+
+test('before an action is chosen, a card that can only start a settlement says so', () => {
+  const state = emptyTable(2);
+  const done = tower(state, 0, 1, 1);
+  state.settlements.find((s) => s.id === done).locked = true;
+  tower(state, 1, 9, 4);
+  tile(state, 1, 'market', 8, 4);
+  hand(state, 0, ['market', 'veraCruz']);
+  const [card] = controllerFor(state).cards();
+  assert.equal(card.legal, true);
+  assert.equal(card.startOnly, true);
+  assert.match(card.why.text, /have been scored/);
 });
 
 test('square tower refusals', () => {
@@ -333,27 +378,39 @@ test('square tower refusals', () => {
   assert.equal(refusal(joined, 7, 3).code, 'squareTowerTwoSettlements');
 });
 
-test('upgrading: payment, the top step and the pair rule', () => {
+test('one card is drawn after a turn, and a restock fills the hand', () => {
   const state = emptyTable(2);
-  tower(state, 0, 4, 4);
-  state.players[0].tracks.market = 4;
-  hand(state, 0, ['market', 'aqueduct'], ['cathedral', 'aqueduct']);
+  const mine = tower(state, 0, 4, 4);
+  tile(state, 0, 'market', 5, 4);
+  hand(state, 0, ['cathedral', 'aqueduct'], ['alcazar', 'aqueduct'], ['veraCruz', 'aqueduct']);
   const ctl = controllerFor(state);
-  choose(ctl, 'upgradeTrack');
-  const market = ctl.step.choices.find((c) => c.id === 'market');
-  assert.match(market.reason.text, /already at the top/);
-  assert.ok(ctl.step.choices.find((c) => c.id === 'alcazar').legal, 'two cards pay for any type');
-  choose(ctl, 'alcazar');
-  assert.deepEqual(ctl.step.choices.map((c) => [c.id, c.legal]), [['h01', false], ['h02', false], ['h01+h02', true]]);
-  assert.match(ctl.step.choices[0].reason.text, /does not show an Alcázar/);
-  choose(ctl, 'h01+h02');
-  const preview = ctl.preview();
-  assert.deepEqual([preview.from.value, preview.to.value], [7, 11]);
-  const { events } = ctl.confirm();
-  assert.equal(ctl.state.players[0].tracks.alcazar, 1);
-  assert.equal(ctl.state.discard.length, 2);
-  assert.equal(events.filter((e) => e.type === 'cardDrawn').length, 3);
-  assert.deepEqual(events.find((e) => e.type === 'trackAdvanced').to, { step: 2, value: 11 });
+  choose(ctl, 'scoreSettlement', mine);
+  assert.deepEqual(ctl.step.choices.filter((c) => c.legal).map((c) => c.pair), [true, true, true], 'only two cards can pay');
+  choose(ctl, 'h01+h02', '1', state.buildings[0].id);
+  choose(ctl, ctl.step.choices[0].id);
+  assert.equal(ctl.confirm().events.filter((e) => e.type === 'cardDrawn').length, 1);
+  assert.equal(ctl.state.players[0].hand.length, 2);
+
+  const after = ctl.save().state;
+  after.currentPlayerIndex = 0;
+  const next = controllerFor(after);
+  choose(next, 'restock');
+  assert.equal(next.step.choices.length, 4, 'any cards or none');
+  const [kept, out] = after.players[0].hand.map((card) => card.id);
+  assert.deepEqual(next.step.choices.map((c) => c.draws), [1, 2, 2, 3]);
+  choose(next, out);
+  const { events } = next.confirm();
+  assert.equal(events.find((e) => e.type === 'turnEnded').caption, 'You restock: 1 card discarded, 2 drawn.');
+  assert.equal(next.state.players[0].hand.length, 3);
+  assert.equal(next.state.players[0].hand[0].id, kept);
+
+  // With a full hand a restock must swap something.
+  const full = next.save().state;
+  full.currentPlayerIndex = 0;
+  const swap = controllerFor(full);
+  choose(swap, 'restock');
+  assert.ok(!swap.step.choices.some((c) => c.id === 'none'));
+  assert.equal(swap.step.choices.length, 7);
 });
 
 test('scoring: why a settlement cannot score', () => {
@@ -380,11 +437,11 @@ test('discarding and passing only when nothing else is possible', () => {
   hand(state, 0, ['market', 'aqueduct']);
   const early = controllerFor(state);
   assert.match(early.choose('discardPass').reason.text, /only discard when/);
-  state.players[0].tracks.market = 4;
-  state.players[0].tracks.aqueduct = 4;
+  assert.ok(early.actions().find((a) => a.id === 'restock').legal, 'a restock is always there while the deck lasts');
   state.deck = [];
   const ctl = controllerFor(state);
-  assert.deepEqual(ctl.actions().map((a) => a.legal), [false, false, false, true]);
+  assert.deepEqual(ctl.actions().map((a) => a.legal), [false, false, false, false, true]);
+  assert.match(ctl.actions().find((a) => a.id === 'restock').reason.text, /deck is empty/);
   choose(ctl, 'discardPass', 'h01');
   assert.match(ctl.confirm().events.find((e) => e.type === 'turnEnded').caption, /discard a card/);
   const after = ctl.save().state;

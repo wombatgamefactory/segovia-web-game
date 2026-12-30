@@ -19,11 +19,14 @@ export const SHARP = {
   track: { alcazar: 0.5, aqueduct: 0.25, cathedral: 0.25, veraCruz: 0.25, market: 0.25 },
   bank: 1, //         points scored now
   cardCost: 1, //     spending a second card
+  start: 3, //        starting a settlement, beyond what the position shows
+  hand: 2, //         the first card still held after the turn
+  handDecay: 0.6, //  each further card, against the one before
   endgame: true, //   end the game only when ahead
   // How hard it looks.
   beam: 8,
-  foundBeam: 4,
-  spots: 3,
+  startBeam: 3,
+  spots: 10,
   finalists: 6,
   scoreFinalists: 4,
   // Carelessness.
@@ -39,8 +42,8 @@ export const RELAXED = {
   crowd: 0,
   endgame: false,
   beam: 4,
-  foundBeam: 2,
-  spots: 2,
+  startBeam: 2,
+  spots: 4,
   finalists: 3,
   scoreFinalists: 2,
   noise: 4,

@@ -3,17 +3,16 @@
 
 import { BUILDING_NAMES } from '../../game/text.js';
 
-const aWord = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
-
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The large prompt and the line under it.
- * info: { step, selection, preview, handSize, discardOnly, activeName }
+ * info: { step, selection, preview, handSize, discardOnly, activeName, restock }
+ * `restock` is { out, draws }: the cards marked to go, and how many would come.
  */
 export function promptFor({
   step, selection = {}, preview = null, handSize = 0, discardOnly = false, activeName = '', noMatch = null,
-  marked = null, news = '',
+  marked = null, news = '', restock = null,
 }) {
   const say = (big, sub = '') => ({ big, sub });
   switch (step.name) {
@@ -22,13 +21,13 @@ export function promptFor({
     case 'action':
       if (!discardOnly) return news ? say('Do one thing', news) : say('Your turn: do one thing');
       return say(handSize ? 'You can’t do any action. Discard a card' : 'You have no cards left. Pass');
-    case 'card': return say('Play which card?');
-    case 'found': return say('Found a new settlement first?');
+    case 'card': return selection.action === 'startSettlement'
+      ? say('Start a settlement with which card?', 'You build one of its buildings. The other goes up.')
+      : say('Play which card?');
+    case 'build': return say('Build which?', 'The other goes up a step.');
     case 'tower': return say('Place the round tower beside a rival building');
-    case 'rider': return say('Discard which extra card?');
-    case 'first': return say(`Place the ${BUILDING_NAMES[step.piece.type]}`);
+    case 'first': return say(`Place the ${BUILDING_NAMES[step.piece.type]}${selection.action === 'startSettlement' ? ' beside your new tower' : ''}`);
     case 'second': return say(`Now place the ${BUILDING_NAMES[step.piece.type]}`);
-    case 'track': return say('Which building should be worth more?', 'Settlements already scored do not change.');
     case 'payment':
       // Paying with two: `marked` is how many have been pressed.
       if (marked !== null) return say(`Choose 2 cards to discard (${marked} of 2)`);
@@ -37,20 +36,23 @@ export function promptFor({
         const what = noMatch.length > 2 ? 'card showing these buildings' : `${noMatch.join(' or ')} card`;
         return say(`You have no ${what}. Pay with any 2 cards`);
       }
-      return selection.action === 'upgradeTrack'
-        ? say(`Pay with ${aWord(BUILDING_NAMES[selection.track])} card, or any 2 cards`)
-        : say('Pay with a card showing one of its buildings, or any 2 cards', 'The card decides what you can bury.');
+      return say('Pay with a card showing one of its buildings, or any 2 cards', 'The card decides what you can bury.');
     case 'settlement': return say('Score which settlement?');
     case 'beacon': return say('Take which beacon?');
     case 'bury': return say('Bury which building?');
     case 'squareTower': return say('Place the square tower to lock it');
+    case 'restock':
+      return say('Press the cards you want to swap', restock?.out || restock?.draws
+        ? `Discard ${restock.out}, then draw ${restock.draws}.`
+        : 'You then draw back up to 3.');
     case 'discard': return say('Discard which card?');
     case 'confirm':
-      if (selection.action === 'upgradeTrack' && preview) {
-        const gain = preview.affected
-          ? `${plural(preview.affected, 'unscored settlement')} ${preview.affected === 1 ? 'gains' : 'gain'} from this.`
+      if (selection.action === 'startSettlement' && preview?.raise) {
+        const { track, from, to, affected } = preview.raise;
+        const gain = affected
+          ? `${plural(affected, 'unscored settlement')} ${affected === 1 ? 'gains' : 'gain'} from this.`
           : 'None of your unscored settlements has one yet.';
-        return say(`${BUILDING_NAMES[preview.track]} goes from ${preview.from.value} to ${preview.to.value}`, gain);
+        return say(`${BUILDING_NAMES[track]} goes from ${from.value} to ${to.value}`, gain);
       }
       if (selection.action === 'scoreSettlement' && preview) {
         return say(`Score ${preview.total} points?`, preview.endsGame ? 'This ends the game.' : '');
@@ -71,14 +73,15 @@ export function newsLine(moves) {
   const scored = moves.filter((one) => one.action === 'scoreSettlement');
   if (scored.length > 2) return `Scored: ${scored.map((one) => `${one.name} ${one.total}`).join(', ')}.`;
   if (scored.length) return scored.map((one) => `${one.name} scored ${one.total}.`).join(' ');
-  const raised = moves.filter((one) => one.action === 'upgradeTrack');
-  if (raised.length) return raised.map((one) => `${one.name} upgraded ${BUILDING_NAMES[one.track]}.`).join(' ');
+  const raised = moves.filter((one) => one.track);
+  if (raised.length === 1) return `${raised[0].name} raised ${BUILDING_NAMES[raised[0].track]}.`;
+  // Several names and buildings would not fit; the marks on the tracks show whose.
+  if (raised.length) return `Raised: ${[...new Set(raised.map((one) => BUILDING_NAMES[one.track]))].join(', ')}.`;
   return 'Rivals’ pieces are outlined.';
 }
 
 /** The text on the button that commits the turn. */
 export function confirmLabel(selection, preview, handSize) {
-  if (selection.action === 'upgradeTrack') return 'Upgrade';
   if (selection.action === 'scoreSettlement') return `Score ${preview?.total ?? ''}`.trim();
   if (selection.action === 'discardPass') return handSize ? 'Discard' : 'Pass';
   return 'End turn';
@@ -89,7 +92,9 @@ export function trailFor(step, selection) {
   const name = step.name;
   if (name === 'action' || !selection.action) return [];
   let parts;
-  if (selection.action === 'playCard') {
+  if (selection.action === 'startSettlement') {
+    parts = [['card', 'Card'], ['build', 'Which'], ['tower', 'Tower'], ['first', 'Building']];
+  } else if (selection.action === 'playCard') {
     if (name === 'first' || name === 'second' || (name === 'confirm' && selection.second)) {
       const first = selection.first?.type ?? step.piece?.type;
       const second = selection.second?.type ?? (name === 'second' ? step.piece.type : null);
@@ -98,12 +103,11 @@ export function trailFor(step, selection) {
         { label: second ? `2 ${BUILDING_NAMES[second]}` : '2', state: name === 'second' ? 'on' : name === 'confirm' ? 'done' : '' },
       ];
     }
-    parts = [['card', 'Card'], ['found', 'Found']];
-    if (name === 'tower' || name === 'rider') parts = [['tower', 'Tower'], ['rider', 'Extra card']];
-  } else if (selection.action === 'upgradeTrack') {
-    parts = [['track', 'Track'], ['payment', 'Card']];
+    parts = [['card', 'Card']];
   } else if (selection.action === 'scoreSettlement') {
     parts = [['settlement', 'Settlement'], ['payment', 'Card'], ['beacon', 'Beacon'], ['bury', 'Bury'], ['squareTower', 'Tower']];
+  } else if (selection.action === 'restock') {
+    parts = [['restock', 'Restock']];
   } else {
     parts = [['discard', 'Card']];
   }

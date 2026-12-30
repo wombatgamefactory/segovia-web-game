@@ -1,6 +1,7 @@
 // Local storage that never throws: a blocked or full store only means the game
 // cannot be resumed.
 
+import { SAVE_VERSION } from '../../game/controller.js';
 import { SAVE_KEY } from './config.js';
 
 export function readJson(key, storage = globalThis.localStorage) {
@@ -29,10 +30,15 @@ export function removeKey(key, storage) {
   }
 }
 
-/** The unfinished game: { game, seconds, abandonSent }, or null. */
+/** The unfinished game: { game, seconds, abandonSent }, or null. One from before a change of rules is dropped. */
 export function readSave(storage) {
   const saved = readJson(SAVE_KEY, storage);
-  return saved?.game?.state && !saved.game.state.gameOver ? saved : null;
+  if (!saved?.game?.state) return null;
+  if (saved.game.version !== SAVE_VERSION) {
+    clearSave(storage);
+    return null;
+  }
+  return saved.game.state.gameOver ? null : saved;
 }
 export const writeSave = (record, storage) => writeJson(SAVE_KEY, record, storage);
 export const clearSave = (storage) => removeKey(SAVE_KEY, storage);

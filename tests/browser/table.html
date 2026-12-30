@@ -28,6 +28,8 @@
       : { type: 'bot', level, name: names[rival], colour: colours[1 + rival++] }));
     const controller = createController({ seed: params.get('seed') ?? 'table', players });
     window.ctl = controller;
+    // For tests that play your turns on the controller: build one round, start a settlement the next.
+    window.wantedAction = () => (Math.floor(controller.state.turnCount / count) % 2 ? 'startSettlement' : 'playCard');
     window.finished = 0;
     window.left = 0;
     const delay = params.get('delay');

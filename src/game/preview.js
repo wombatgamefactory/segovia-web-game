@@ -5,6 +5,7 @@ import {
   buildBoardView,
   cloneState,
   foundSettlement,
+  otherType,
   placeBuilding,
   settlementCellLists,
   takeTurn,
@@ -41,7 +42,7 @@ function previewPlacing(state, seat, picks, stepName) {
   const cells = placed.cells ?? [placed.y * view.width + placed.x];
   if (name === 'tower') {
     const tokens = tokensTouching(state, view, cells);
-    return { kind: 'found', cells, tokens, touching: tokens, text: 'A new settlement starts here.' };
+    return { kind: 'tower', cells, tokens, touching: tokens, text: 'A new settlement starts here.' };
   }
   const joined = view.settlements[placed.settlementIndex];
   const before = joined.buildingCount - (name === 'first' ? 1 : 0);
@@ -65,18 +66,17 @@ function previewPlacing(state, seat, picks, stepName) {
   };
 }
 
-function previewUpgrade(state, seat, picks) {
-  const { track } = selectionOf(picks);
-  if (!track) return null;
+/** The step a track would go up, or null when it is at the top. */
+function previewRaise(state, seat, track) {
   const at = state.players[seat].tracks[track];
   const curve = state.config.tracks.curves[track];
+  if (at + 1 >= curve.length) return null;
   const open = new Set(state.settlements.filter((s) => s.ownerId === seat && !s.locked).map((s) => s.id));
   const view = viewWith(state, seat, {});
   const affected = state.buildings.filter(
     (b) => b.ownerId === seat && b.type === track && open.has(view.settlements[view.settlement[b.cells[0]]].id),
   ).length;
   return {
-    kind: 'upgrade',
     track,
     from: { step: at + 1, value: curve[at] },
     to: { step: at + 2, value: curve[at + 1] },
@@ -84,6 +84,17 @@ function previewUpgrade(state, seat, picks) {
     text: `Each ${nameOf(track)} will score ${curve[at + 1]} instead of ${curve[at]}. `
       + `You have ${affected} ${affected === 1 ? nameOf(track) : pluralOf(track)} in unscored settlements.`,
   };
+}
+
+/** Starting a settlement: the piece last placed, and `raise`, what goes up. */
+function previewStart(state, seat, picks) {
+  const sel = selectionOf(picks);
+  if (!sel.build) return null;
+  const card = state.players[seat].hand.find((one) => one.id === sel.card);
+  const raise = previewRaise(state, seat, otherType(card, sel.build));
+  const placed = previewPlacing(state, seat, picks, sel.first ? 'first' : 'tower')
+    ?? { kind: 'build', text: '' };
+  return { ...placed, raise, text: [placed.text, raise?.text].filter(Boolean).join(' ') };
 }
 
 // Fills in the choices not made yet with the best-paying ones. A building's
@@ -147,19 +158,21 @@ function previewScore(state, seat, picks) {
 // The board as it would stand with the pieces chosen so far, for asking what
 // each settlement would then score.
 function withPieces(state, seat, sel) {
-  if (sel.action !== 'playCard' || !(sel.tower || sel.first)) return state;
+  if (!sel.tower && !sel.first) return state;
   const next = cloneState(state);
-  const card = next.players[seat].hand.find((one) => one.id === sel.card);
+  const player = next.players[seat];
   if (sel.tower) foundSettlement(next, seat, sel.tower.x, sel.tower.y, { validate: false });
   for (const which of ['first', 'second']) {
     const put = sel[which];
-    if (put) placeBuilding(next, seat, card[which], put.rotation, put.x, put.y);
+    if (put) placeBuilding(next, seat, put.type, put.rotation, put.x, put.y);
   }
-  // Each card spent is replaced while the deck lasts, so the hand is as good as
-  // it is now. With an empty deck the spent cards are simply gone.
-  if (!next.deck.length) {
-    next.players[seat].hand = next.players[seat].hand.filter((one) => one.id !== sel.card && one.id !== sel.rider);
+  if (sel.build && sel.first) {
+    const raised = otherType(player.hand.find((one) => one.id === sel.card), sel.build);
+    player.tracks[raised] = Math.min(player.tracks[raised] + 1, next.config.tracks.steps - 1);
   }
+  // The card spent is replaced while the deck lasts, so the hand is as good as
+  // it is now. With an empty deck it is simply gone.
+  if (!next.deck.length) player.hand = player.hand.filter((one) => one.id !== sel.card);
   return next;
 }
 
@@ -188,10 +201,10 @@ export function previewTurn(state, seat, picks, stepName, chosen) {
   const all = chosen ? withPick(picks, stepName, chosen) : picks;
   const sel = selectionOf(all);
   if (sel.action === 'playCard') {
-    const last = all.filter((pick) => ['tower', 'first', 'second'].includes(pick.step)).pop();
+    const last = all.filter((pick) => ['first', 'second'].includes(pick.step)).pop();
     return last ? previewPlacing(state, seat, all, last.step) : null;
   }
-  if (sel.action === 'upgradeTrack') return previewUpgrade(state, seat, all);
+  if (sel.action === 'startSettlement') return previewStart(state, seat, all);
   if (sel.action === 'scoreSettlement') return previewScore(state, seat, all);
   return null;
 }

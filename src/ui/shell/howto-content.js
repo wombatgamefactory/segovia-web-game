@@ -20,18 +20,19 @@ export const PANELS = [
     title: 'The five buildings',
     text: [
       'Each card shows two of these. The points are what one is worth to you at the start.',
-      'Upgrading raises that value for settlements you score later, never for ones already scored.',
+      'Starting a new settlement raises one of these values. It counts for settlements you score later, never for ones already scored.',
     ],
   },
   {
     id: 'turn',
     tab: 'Your turn',
-    title: 'Do one of three things',
+    title: 'Do one of four things',
     text: [
       '**Build:** play a card and place both of its buildings.',
-      '**Upgrade:** discard a card showing a building type, to raise that type’s value.',
-      '**Score:** discard a card showing a building in your settlement.',
-      'To upgrade or score, any two cards can stand in for the one you need. Then draw back up to 3.',
+      '**Settle:** play a card to start a new settlement and raise a value.',
+      '**Score:** discard a card showing a building in your settlement, or any two cards.',
+      'After any of these, draw **1 card**, however many you spent.',
+      '**Restock:** or spend the turn on your hand. Discard any cards, then draw back up to 3.',
     ],
   },
   {
@@ -46,12 +47,13 @@ export const PANELS = [
     ],
   },
   {
-    id: 'founding',
-    tab: 'Founding',
+    id: 'settling',
+    tab: 'Settling',
     title: 'Start a new settlement',
     text: [
-      'When you build, you may discard 1 extra card to found a settlement. Its round tower goes down first.',
-      'The tower must touch a rival building, but no tower and none of your own buildings.',
+      'Place a round tower. It must touch a rival building, but no tower and none of your own buildings.',
+      'Build **one** of the card’s two buildings against it. You choose which.',
+      'The **other** building goes up a step on its track, so it is worth more to you.',
     ],
   },
   {

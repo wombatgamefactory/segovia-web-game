@@ -17,7 +17,7 @@ export const ANALYTICS_NAME = 'segovia';
 /** The studio's public address, for problem reports. */
 export const CONTACT_EMAIL = 'info@wombatgamefactory.com';
 
-export const BUILD = 'segovia-web-game 1.0.0';
+export const BUILD = 'segovia-web-game 1.1.0';
 
 export const SAVE_KEY = 'segovia.save.v1';
 export const SETUP_KEY = 'segovia.setup.v1';

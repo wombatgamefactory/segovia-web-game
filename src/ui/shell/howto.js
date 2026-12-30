@@ -108,7 +108,7 @@ const DIAGRAMS = {
     el('span', { class: 'sh-value' }, `${one.value} VP`)))),
 
   turn: () => el('div', { class: 'sh-actions' }, [
-    ['action-play-card', 'Build'], ['action-upgrade', 'Upgrade'], ['action-score', 'Score'],
+    ['action-play-card', 'Build'], ['action-found', 'Settle'], ['action-score', 'Score'], ['action-discard', 'Restock'],
   ].map(([id, name]) => el('figure', {}, picturePart(id), el('figcaption', {}, name)))),
 
   touching: () => drawing(7 * C, 3.6 * C, 'Two markets side by side are not allowed. Two markets meeting only at a corner are allowed.',
@@ -119,7 +119,7 @@ const DIAGRAMS = {
     words(1.5 * C, 2.75 * C, 'Sides touch:'), words(1.5 * C, 3.2 * C, 'not allowed'),
     words(5.5 * C, 2.75 * C, 'Corners only:'), words(5.5 * C, 3.2 * C, 'allowed')),
 
-  founding: () => drawing(8 * C, 4.4 * C, 'A new tower may stand beside a rival building, but never beside another tower.',
+  settling: () => drawing(8 * C, 4.4 * C, 'A new tower may stand beside a rival building, but never beside another tower.',
     grid(0, 0, 4, 3), grid(5, 0, 3, 3),
     plate(0, 1, 'blue'), tile('cathedral', 1, 1, 2, 1, 'blue'), plate(3, 1, 'red'),
     tower('round', 0, 1, 'blue'), tower('round', 3, 1, 'red'),
@@ -203,7 +203,7 @@ export function openHowTo({ onReport }) {
       el('button', { type: 'button', class: 'btn quiet', 'data-action': 'close', onclick: close }, 'Close')),
     tabs, body,
     el('footer', {},
-      el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Read the full rule book (PDF)'),
+      el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF, earlier rules)'),
       el('button', { type: 'button', class: 'sh-link', 'data-action': 'report', onclick: onReport }, 'Report a problem'),
       back, next));
     return [keys];

@@ -126,6 +126,17 @@ test('a damaged save is dropped', () => {
   assert.equal(resumeSession(d), null);
 });
 
+test('a game saved under the earlier rules is not offered', () => {
+  const d = deps();
+  startSession(defaultSetup(), d).close();
+  const old = JSON.parse(d.storage.getItem(SAVE_KEY));
+  assert.ok(readSave(d.storage));
+  old.game.version = 1;
+  d.storage.setItem(SAVE_KEY, JSON.stringify(old));
+  assert.equal(readSave(d.storage), null);
+  assert.equal(d.storage.getItem(SAVE_KEY), null);
+});
+
 test('blocked storage does not stop a game', () => {
   const blocked = () => { throw new Error('blocked'); };
   const session = startSession(defaultSetup(), { ...deps(), storage: { getItem: blocked, setItem: blocked, removeItem: blocked } });
@@ -223,7 +234,8 @@ test('How to play covers the rules a newcomer needs', () => {
   const all = PANELS.flatMap((panel) => [...panel.text, panel.note ?? '']).join(' ').replaceAll('**', '');
   for (const phrase of [
     'round tower', 'square tower', 'Corners do not count', 'exactly one of your settlements',
-    'at most one of each building type', 'any two cards can stand in', 'both buildings',
+    'at most one of each building type', 'or any two cards', 'both buildings', 'After any of these, draw 1 card', 'draw back up to 3',
+    'one of the card’s two buildings', 'The other building goes up a step',
     '6 with two players, 8 with three and 11 with four', 'never for ones already scored',
     'worth nothing', 'still counts for the last two cards', 'V for the table view', 'P for a clean picture',
   ]) assert.ok(all.includes(phrase), phrase);

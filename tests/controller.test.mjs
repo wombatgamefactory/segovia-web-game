@@ -31,13 +31,17 @@ function checkPreview(ctl, preview, before, events) {
       'the lines shown are the lines paid',
     );
     assert.equal(preview.endsGame, state.gameOver);
-  } else if (preview?.kind === 'upgrade') {
-    assert.equal(state.config.tracks.curves[preview.track][state.players[seat].tracks[preview.track]], preview.to.value);
   } else if (preview?.kind === 'place') {
-    const tiles = events.filter((e) => e.type === 'tilePlaced');
-    const home = ctl.settlements(seat).find((s) => s.id === tiles[1].settlementId);
+    const tile = events.filter((e) => e.type === 'tilePlaced').pop();
+    const home = ctl.settlements(seat).find((s) => s.id === tile.settlementId);
     assert.equal(home.size, preview.size);
-    assert.deepEqual(tiles[1].cells, preview.cells);
+    assert.deepEqual(tile.cells, preview.cells);
+    const up = events.find((e) => e.type === 'trackAdvanced');
+    assert.equal(Boolean(up), Boolean(preview.raise));
+    if (up) {
+      assert.deepEqual([up.track, up.from, up.to], [preview.raise.track, preview.raise.from, preview.raise.to]);
+      assert.equal(state.config.tracks.curves[up.track][state.players[seat].tracks[up.track]], up.to.value);
+    }
     for (const t of preview.tokens) assert.ok(home.tokens.includes(t.tokenId));
   } else {
     assert.equal(before.name, 'confirm');
@@ -102,8 +106,8 @@ test('random human play through every step, with previews, going back and saving
     assert.equal(ctl.botRefusals, 0);
   }
   assert.ok(turns > 300, `${turns} human turns`);
-  for (const name of ['draft', 'action', 'card', 'found', 'tower', 'rider', 'first', 'second', 'track', 'payment',
-    'settlement', 'beacon', 'bury', 'squareTower', 'confirm']) assert.ok(seen.has(name), `${name} was reached`);
+  for (const name of ['draft', 'action', 'card', 'build', 'tower', 'first', 'second', 'payment',
+    'settlement', 'beacon', 'bury', 'squareTower', 'restock', 'confirm']) assert.ok(seen.has(name), `${name} was reached`);
   for (const code of ['suguru', 'occupied', 'noSettlement', 'twoSettlements', 'settlementLocked', 'typeInSettlement',
     'towerAdjacentTower', 'towerNoRivalContact', 'towerOwnBuildingContact', 'squareTowerNotAdjacent',
     'settlementTooSmall', 'tierEmpty', 'buildingNotOnCard', 'typeNotOnCard', 'offBoard']) {
@@ -130,7 +134,9 @@ const plain = (action) => JSON.stringify(action.kind === 'scoreSettlement'
 
 test('the steps reach exactly the turns the engine allows', () => {
   let compared = 0;
-  for (const [players, moves] of [[2, 6], [2, 26], [3, 14], [3, 40], [4, 30], [4, 52]]) {
+  const kinds = {};
+  const depths = [2, 6, 10, 14, 18, 22, 26, 30, 36, 42, 48];
+  for (const [players, moves] of [2, 3, 4].flatMap((n) => depths.map((depth) => [n, depth]))) {
     const ctl = humanGame(players, `all-${players}-${moves}`);
     const rng = createRng(moves);
     for (let i = 0; i < moves * 6 && ctl.phase !== 'over' && ctl.state.turnCount < moves; i += 1) {
@@ -145,8 +151,10 @@ test('the steps reach exactly the turns the engine allows', () => {
     assert.equal(mine.size, theirs.size);
     for (const text of theirs) assert.ok(mine.has(text), text);
     compared += theirs.size;
+    for (const { kind } of legalActions(state, activeSeat)) kinds[kind] = (kinds[kind] ?? 0) + 1;
   }
   assert.ok(compared > 5000, `${compared} turns compared`);
+  for (const kind of ['playCard', 'startSettlement', 'scoreSettlement', 'restock']) assert.ok(kinds[kind] > 50, `${kind}: ${kinds[kind]}`);
 });
 
 test('the "up to" total before a scoring is complete is the best there is', () => {
@@ -217,10 +225,9 @@ test('a failing bot is stopped after three tries and the game goes on', () => {
   assert.equal(events.filter((e) => e.type === 'botRefused').length, 3);
   assert.ok(events.some((e) => e.type === 'draftPick'));
   ctl.choose(legalOf(ctl.step)[0].id);
-  ctl.choose('upgradeTrack');
+  ctl.choose('restock');
   ctl.choose(legalOf(ctl.step)[0].id);
-  ctl.choose(legalOf(ctl.step)[0].id);
-  ctl.confirm();
+  assert.ok(ctl.confirm().ok);
   const turn = ctl.playBot();
   assert.ok(turn.events.some((e) => e.type === 'turnEnded'));
   assert.equal(ctl.botRefusals, 6);
@@ -252,6 +259,7 @@ test('listeners get every event once, and a saved game plays on the same way', (
   assert.equal(ctl.waitingFor, 'human');
   assert.equal(heard.length, count);
   assert.throws(() => resumeController({ version: 99 }));
+  assert.throws(() => resumeController({ ...ctl.save(), version: 1 }), /cannot be opened/, 'a game under the first rules');
   assert.equal(ctl.playBot().ok, false);
 });
 

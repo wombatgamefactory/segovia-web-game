@@ -1,13 +1,13 @@
 // How a bot takes its turn. It looks one turn ahead and builds that turn one
-// decision at a time: the card, whether to found, each square, and for a
-// scoring the settlement, beacon card, buried building and square tower.
+// decision at a time: the card and each square, for a new settlement which
+// building goes down and which goes up, and for a scoring the settlement, beacon card, buried building and square tower.
 
 import {
   TOWER_TYPE_INDEX,
-  founderRiderCost,
   legalPlacements,
   legalSquareTowerSquares,
   legalTowerPlacements,
+  otherType,
 } from '../engine/game.js';
 import { BUILDING_IDS } from '../engine/rules.js';
 import { random, randomInt } from '../engine/rng.js';
@@ -131,26 +131,19 @@ function spotScore(model, cell) {
   return score + open * 0.4;
 }
 
-function playCandidates(model, base, rng, out, weights = model.weights) {
-  const { state, view, me } = model;
+function playCandidates(model, base, rng, out) {
+  const { state, me, weights } = model;
   const { hand } = state.players[me];
   const cards = hand.filter((card, i) => hand.findIndex((c) => c.first === card.first && c.second === card.second) === i);
-  const riderCost = founderRiderCost(state.config);
 
-  const consider = (card, found, beam, undoTower) => {
-    const pairs = keepBest(pairsFor(model, card, beam, rng), weights.finalists);
+  for (const card of cards) {
+    const pairs = keepBest(pairsFor(model, card, weights.beam, rng), weights.finalists);
     for (const pair of pairs) {
       const offFirst = tryBuilding(model, me, pair.first);
       const offSecond = tryBuilding(model, me, pair.second);
-      let score = judge(model) - base;
+      const score = judge(model) - base + jitter(model, rng);
       offSecond();
       offFirst();
-      let riders = null;
-      if (found) {
-        riders = leastUseful(model, hand.filter((c) => c.id !== card.id), riderCost);
-        score -= weights.cardCost * riders.length;
-      }
-      score += jitter(model, rng);
       out.push({
         score,
         action: {
@@ -158,48 +151,59 @@ function playCandidates(model, base, rng, out, weights = model.weights) {
           cardId: card.id,
           first: { type: pair.first.type, rotation: pair.first.rotation, x: pair.first.x, y: pair.first.y },
           second: { type: pair.second.type, rotation: pair.second.rotation, x: pair.second.x, y: pair.second.y },
-          found: found ? { x: found.x, y: found.y, cardIds: riders.map((c) => c.id) } : null,
+          found: null,
         },
       });
-    }
-    undoTower?.();
-  };
-
-  for (const card of cards) consider(card, null, weights.beam);
-
-  if (hand.length < 1 + riderCost) return;
-  const spots = legalTowerPlacements(state, me, { view })
-    .map((spot) => ({ spot, score: spotScore(model, spot.cell) + jitter(model, rng) }));
-  for (const { spot } of keepBest(spots, weights.spots)) {
-    for (const card of cards) {
-      const off = tryTower(model, me, spot.cell);
-      consider(card, spot, weights.foundBeam, off);
     }
   }
 }
 
-function upgradeCandidates(model, base, rng, out) {
-  const { state, me, weights } = model;
+/** New settlements: the tower, one building of a card beside it, and the other going up. */
+function startCandidates(model, base, rng, out, spotCount) {
+  const { state, view, me, weights } = model;
   const { hand } = state.players[me];
+  const cards = hand.filter((card, i) => hand.findIndex((c) => c.first === card.first && c.second === card.second) === i);
   const top = state.config.tracks.steps - 1;
-  for (const type of BUILDING_IDS) {
-    if (model.tracks[me][type] >= top) continue;
-    const matching = hand.filter((card) => card.first === type || card.second === type);
-    let cards;
-    if (matching.length) cards = leastUseful(model, matching, 1);
-    else if (hand.length >= 2) cards = leastUseful(model, hand, 2);
-    else continue;
-    model.tracks[me][type] += 1;
-    const score = judge(model) - base - weights.cardCost * (cards.length - 1) + jitter(model, rng);
-    model.tracks[me][type] -= 1;
-    out.push({
-      score,
-      action: {
-        kind: 'upgradeTrack',
-        track: type,
-        payment: { cardIds: cards.map((c) => c.id), type, converted: cards.length > 1 },
-      },
-    });
+  const spots = legalTowerPlacements(state, me, { view })
+    .map((spot) => ({ spot, score: spotScore(model, spot.cell) + jitter(model, rng) }));
+  for (const { spot } of keepBest(spots, spotCount)) {
+    const offTower = tryTower(model, me, spot.cell);
+    const fresh = model.sets.length - 1;
+    const best = new Map();
+    for (const type of new Set(cards.flatMap((card) => [card.first, card.second]))) {
+      const places = legalPlacements(state, me, type, { view })
+        .filter((play) => play.settlementIndex === fresh)
+        .map((play) => {
+          const undo = [];
+          const score = quick(model, play, undo);
+          undo.pop()();
+          return { play, score };
+        });
+      best.set(type, keepBest(places, weights.startBeam));
+    }
+    for (const card of cards) {
+      for (const type of [card.first, card.second]) {
+        const raised = otherType(card, type);
+        const up = model.tracks[me][raised] < top ? 1 : 0;
+        model.tracks[me][raised] += up;
+        for (const { play } of best.get(type)) {
+          const off = tryBuilding(model, me, play);
+          const score = judge(model) - base + weights.start - cardWorth(model, card) * 0.1 + jitter(model, rng);
+          off();
+          out.push({
+            score,
+            action: {
+              kind: 'startSettlement',
+              cardId: card.id,
+              tower: { x: spot.x, y: spot.y },
+              building: { type, rotation: play.rotation, x: play.x, y: play.y },
+            },
+          });
+        }
+        model.tracks[me][raised] -= up;
+      }
+    }
+    offTower();
   }
 }
 
@@ -331,17 +335,29 @@ function chooseTurn(state, seat, rng, weights) {
   const base = judge(model);
   const candidates = [];
   playCandidates(model, base, rng, candidates);
-  upgradeCandidates(model, base, rng, candidates);
+  startCandidates(model, base, rng, candidates, weights.spots);
   scoreCandidates(model, base, rng, candidates);
 
-  // Nothing found in the shortlist: look at every founding square before giving up.
-  if (!candidates.length) {
-    playCandidates(model, base, rng, candidates, { ...weights, spots: Infinity });
-  }
+  // Nothing in the shortlist: look at every square for a new tower before giving up.
+  if (!candidates.length) startCandidates(model, base, rng, candidates, Infinity);
 
   if (!candidates.length) {
     const { hand } = state.players[seat];
+    if (state.deck.length) return { kind: 'restock', cardIds: hand.map((card) => card.id) };
     return { kind: 'discardPass', cardId: hand.length ? leastUseful(model, hand, 1)[0].id : null };
+  }
+  // Drawing a card or two instead of doing anything on the board.
+  const { hand } = state.players[seat];
+  const full = state.config.hand.drawTo;
+  if (state.deck.length && hand.length < full) {
+    candidates.push({ score: jitter(model, rng), action: { kind: 'restock', cardIds: [] } });
+  }
+  // What the hand is worth afterwards, each further card less than the last.
+  for (const one of candidates) {
+    const { kind, payment } = one.action;
+    const spent = kind === 'restock' ? 0 : payment?.cardIds.length ?? 1;
+    const held = kind === 'restock' ? full : Math.min(full, hand.length - spent + (state.deck.length ? 1 : 0));
+    for (let i = 0; i < held; i += 1) one.score += weights.hand * weights.handDecay ** i;
   }
   candidates.sort((a, b) => b.score - a.score);
   // A careless bot sometimes settles for one of its next best ideas.

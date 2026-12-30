@@ -634,7 +634,14 @@ export function settlementSize(state, settlementId, view = null) {
   return boardView.settlements[index].buildingCount;
 }
 
-export const ACTION_KINDS = ['playCard', 'upgradeTrack', 'scoreSettlement', 'discardPass'];
+export const ACTION_KINDS = [
+  'playCard',
+  'startSettlement',
+  'upgradeTrack',
+  'scoreSettlement',
+  'restock',
+  'discardPass',
+];
 
 export function cardShowsType(card, typeId) {
   return card.first === typeId || card.second === typeId;
@@ -772,7 +779,7 @@ export function legalCardPlayActions(state, playerId, opts = {}) {
     if (out.length >= limit) return out;
   }
 
-  if ((opts.founding ?? 'full') === 'none') return out;
+  if (startsAreActions(state) || (opts.founding ?? 'full') === 'none') return out;
 
   const riderCost = founderRiderCost(state.config);
   if (riderCost < 0) throw new Error('founding rider cannot cost less than nothing');
@@ -810,6 +817,7 @@ export function hasLegalCardPlay(state, playerId, opts = {}) {
 }
 
 export function legalUpgradeActions(state, playerId) {
+  if (startsAreActions(state)) return [];
   const player = state.players[playerId];
   const topStep = state.config.tracks.steps - 1;
   const out = [];
@@ -822,18 +830,86 @@ export function legalUpgradeActions(state, playerId) {
   return out;
 }
 
+export function startsAreActions(state) {
+  return state.config.actions.founding === 'action';
+}
+
+export function otherType(card, builtType) {
+  return card.first === builtType ? card.second : card.first;
+}
+
+export function startPlacements(state, playerId, typeId, cell, view) {
+  const index = applyTowerToView(view, playerId, cell);
+  const out = legalPlacements(state, playerId, typeId, { view })
+    .filter((one) => one.settlementIndex === index);
+  undoTowerFromView(view, playerId, cell);
+  return out;
+}
+
+export function legalStarts(state, playerId, opts = {}) {
+  const out = [];
+  if (!startsAreActions(state)) return out;
+  const { hand } = state.players[playerId];
+  if (!hand.length) return out;
+  const view = opts.view ?? buildBoardView(state);
+  const limit = opts.limit ?? Infinity;
+  const types = BUILDING_IDS.filter((type) => hand.some((card) => cardShowsType(card, type)));
+  for (const spot of legalTowerPlacements(state, playerId, { view })) {
+    const byType = {};
+    for (const type of types) byType[type] = startPlacements(state, playerId, type, spot.cell, view);
+    for (const card of hand) {
+      for (const type of [card.first, card.second]) {
+        for (const placement of byType[type]) {
+          out.push({ card, spot, placement });
+          if (out.length >= limit) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function startAction({ card, spot, placement }) {
+  const { type, rotation, x, y } = placement;
+  return {
+    kind: 'startSettlement',
+    cardId: card.id,
+    tower: { x: spot.x, y: spot.y },
+    building: { type, rotation, x, y },
+  };
+}
+
+export function legalRestockActions(state, playerId) {
+  if (!state.config.actions.restock || !state.deck.length) return [];
+  const { hand } = state.players[playerId];
+  const out = [];
+  for (let size = 0; size <= hand.length; size += 1) {
+    if (hand.length - size >= state.config.hand.drawTo) continue;
+    for (const set of combinations(hand, size)) {
+      out.push({ kind: 'restock', cardIds: set.map((card) => card.id) });
+    }
+  }
+  return out;
+}
+
 export function turnOptions(state, playerId = state.currentPlayerIndex, opts = {}) {
   const view = opts.view ?? buildBoardView(state);
   const player = state.players[playerId];
 
   const playCard = legalCardPlayActions(state, playerId, { view, founding: opts.founding });
+  const startSettlement = legalStarts(state, playerId, { view }).map(startAction);
   const upgradeTrack = legalUpgradeActions(state, playerId);
+  const restock = legalRestockActions(state, playerId);
   const scoreOptionsSupplied = opts.scoreActions !== undefined;
   const scoreSettlement = opts.scoreActions ?? legalScoreActions(state, playerId, { view });
 
   const deadHand = playCard.length === 0;
   const stuck =
-    playCard.length === 0 && upgradeTrack.length === 0 && scoreSettlement.length === 0;
+    playCard.length === 0 &&
+    startSettlement.length === 0 &&
+    upgradeTrack.length === 0 &&
+    scoreSettlement.length === 0 &&
+    restock.length === 0;
 
   const discardPass = !stuck
     ? []
@@ -845,8 +921,10 @@ export function turnOptions(state, playerId = state.currentPlayerIndex, opts = {
   return {
     playerId,
     playCard,
+    startSettlement,
     upgradeTrack,
     scoreSettlement,
+    restock,
     discardPass,
     scoreOptionsSupplied,
     deadHand,
@@ -854,12 +932,19 @@ export function turnOptions(state, playerId = state.currentPlayerIndex, opts = {
     counts: {
       playCard: playCard.length - founding,
       founding,
+      startSettlement: startSettlement.length,
       upgradeTrack: upgradeTrack.length,
       scoreSettlement: scoreSettlement.length,
+      restock: restock.length,
       discardPass: discardPass.length,
     },
     distinctLegalTurns:
-      playCard.length + upgradeTrack.length + scoreSettlement.length + discardPass.length,
+      playCard.length +
+      startSettlement.length +
+      upgradeTrack.length +
+      scoreSettlement.length +
+      restock.length +
+      discardPass.length,
     handPlayability: handPlayability(state, playerId, { view }),
   };
 }
@@ -868,8 +953,10 @@ export function legalActions(state, playerId = state.currentPlayerIndex, opts = 
   const options = turnOptions(state, playerId, opts);
   return [
     ...options.playCard,
+    ...options.startSettlement,
     ...options.upgradeTrack,
     ...options.scoreSettlement,
+    ...options.restock,
     ...options.discardPass,
   ];
 }
@@ -888,6 +975,10 @@ export function actionCardCost(action) {
   switch (action.kind) {
     case 'playCard':
       return 1 + (action.found ? action.found.cardIds.length : 0);
+    case 'startSettlement':
+      return 1;
+    case 'restock':
+      return action.cardIds.length;
     case 'upgradeTrack':
     case 'scoreSettlement':
       return action.payment.cardIds.length;
@@ -914,6 +1005,9 @@ export function applyAction(state, action, opts = {}) {
             `card ${card.id} shows ${card.first} → ${card.second}, not ` +
               `${action.first.type} → ${action.second.type}; the printed order is binding`,
           );
+        }
+        if (action.found && startsAreActions(state)) {
+          throw new Error('a card play cannot start a settlement in this build');
         }
         if (action.found && action.found.cardIds.length !== founderRiderCost(state.config)) {
           throw new Error('founding rider paid with the wrong number of cards');
@@ -946,8 +1040,50 @@ export function applyAction(state, action, opts = {}) {
       return action;
     }
 
+    case 'startSettlement': {
+      const card = player.hand.find((c) => c.id === action.cardId);
+      if (!card) throw new Error(`card ${action.cardId} is not in player ${playerId}'s hand`);
+      const { tower, building } = action;
+      if (validate) {
+        if (!startsAreActions(state)) throw new Error('starting a settlement is not an action in this build');
+        if (!cardShowsType(card, building.type)) {
+          throw new Error(`card ${card.id} does not show ${building.type}`);
+        }
+        const reason = towerPlacementRejection(state, playerId, tower.x, tower.y);
+        if (reason) throw new Error(`illegal founding at ${tower.x},${tower.y}: ${reason}`);
+        const cell = cellIndex(state.board, tower.x, tower.y);
+        const joins = startPlacements(state, playerId, building.type, cell, buildBoardView(state)).some(
+          (one) => one.rotation === building.rotation && one.x === building.x && one.y === building.y,
+        );
+        if (!joins) throw new Error(`the ${building.type} must join the new tower`);
+      }
+      discardCards(state, playerId, [card.id]);
+      foundSettlement(state, playerId, tower.x, tower.y, { validate: false });
+      placeBuilding(state, playerId, building.type, building.rotation, building.x, building.y, { validate });
+
+      const raised = otherType(card, building.type);
+      const room = player.tracks[raised] < state.config.tracks.steps - 1;
+      if (room) player.tracks[raised] += 1;
+      action.upgraded = room ? raised : null;
+      return action;
+    }
+
+    case 'restock': {
+      if (validate) {
+        if (!state.config.actions.restock) throw new Error('restocking is not an action in this build');
+        if (!state.deck.length) throw new Error('the deck is empty, so there is nothing to draw');
+        if (new Set(action.cardIds).size !== action.cardIds.length) throw new Error('a card is discarded twice');
+        if (player.hand.length - action.cardIds.length >= state.config.hand.drawTo) {
+          throw new Error('a restock must draw at least one card');
+        }
+      }
+      discardCards(state, playerId, action.cardIds);
+      return action;
+    }
+
     case 'upgradeTrack': {
       if (validate) {
+        if (startsAreActions(state)) throw new Error('upgrading is not an action in this build');
         const reason = paymentRejection(state, playerId, action.payment.type, action.payment);
         if (reason) throw new Error(`cannot pay for the upgrade: ${reason}`);
         if (action.track !== action.payment.type) {
@@ -997,6 +1133,14 @@ export function applyAction(state, action, opts = {}) {
   }
 }
 
+export function drawAfter(state, playerId, kind) {
+  const { hand } = state.players[playerId];
+  if (state.config.hand.draw !== 'one' || kind === 'restock') return drawUp(state, playerId);
+  if (!state.deck.length || hand.length >= state.config.hand.drawTo) return 0;
+  hand.push(state.deck.shift());
+  return 1;
+}
+
 export function drawUp(state, playerId = state.currentPlayerIndex) {
   const player = state.players[playerId];
   let drawn = 0;
@@ -1034,7 +1178,7 @@ export function takeTurn(state, action, opts = {}) {
   }
 
   const ended = checkGameEnd(state);
-  const drawn = ended ? 0 : drawUp(state, playerId);
+  const drawn = ended ? 0 : drawAfter(state, playerId, list[list.length - 1].kind);
 
   const record = {
     turn: state.turnCount,

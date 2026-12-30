@@ -92,7 +92,7 @@ export const monoBuildPolicy = {
   id: 'mono-build',
   line: 'many small settlements, all holding its single best-tracked building',
   node: {
-    action: preferKinds(['scoreSettlement', 'playCard', 'upgradeTrack']),
+    action: preferKinds(['scoreSettlement', 'startSettlement', 'playCard', 'upgradeTrack']),
     track: (node, rng) => best(node, rng, (group) => (group[0].track === 'alcazar' ? 1 : 0)),
     found: (node, rng) => best(node, rng, (willFound) => (willFound ? 1 : 0)),
     first: (node, rng) =>
@@ -112,7 +112,7 @@ export const wideSprawlPolicy = {
   id: 'wide-sprawl',
   line: 'many settlements, broad building mix, spread wide across the board',
   node: {
-    action: preferKinds(['playCard', 'scoreSettlement', 'upgradeTrack']),
+    action: preferKinds(['startSettlement', 'playCard', 'scoreSettlement', 'upgradeTrack']),
     found: (node, rng) => best(node, rng, (willFound) => (willFound ? 1 : 0)),
     towerSquare: uniform,
     first: (node, rng) =>
@@ -135,7 +135,7 @@ export const cathedralBuilderPolicy = {
   id: 'cathedral-builder',
   line: 'few settlements, grown large, cashed high on the ladder',
   node: {
-    action: preferKinds(['playCard', 'scoreSettlement', 'upgradeTrack']),
+    action: preferKinds(['playCard', 'scoreSettlement', 'startSettlement', 'upgradeTrack']),
     found: (node, rng) => best(node, rng, (willFound) => (willFound ? 0 : 1)),
     first: (node, rng) =>
       best(node, rng, (group) => {
@@ -171,8 +171,8 @@ export const trackSpecialistPolicy = {
   node: {
     action: (node, rng) =>
       (stillHoarding(node)
-        ? preferKinds(['upgradeTrack', 'playCard', 'scoreSettlement'])
-        : preferKinds(['playCard', 'scoreSettlement', 'upgradeTrack']))(node, rng),
+        ? preferKinds(['upgradeTrack', 'startSettlement', 'playCard', 'scoreSettlement'])
+        : preferKinds(['playCard', 'scoreSettlement', 'startSettlement', 'upgradeTrack']))(node, rng),
     track: (node, rng) => best(node, rng, (group) => (group[0].track === 'aqueduct' ? 1 : 0)),
     payment: (node, rng) => best(node, rng, (option) => (option.payment?.converted ? 0 : 1)),
     found: (node, rng) => best(node, rng, (willFound) => (willFound ? 0 : 1)),
@@ -184,7 +184,7 @@ export const resourceHuggerPolicy = {
   id: 'resource-hugger',
   line: 'places for resource-token adjacency, and plants the square tower to reach one more',
   node: {
-    action: preferKinds(['playCard', 'scoreSettlement', 'upgradeTrack']),
+    action: preferKinds(['playCard', 'scoreSettlement', 'startSettlement', 'upgradeTrack']),
     first: (node, rng) => best(node, rng, (group) => adjacentTokenValue(node, firstCells(group))),
     second: (node, rng) => best(node, rng, (play) => adjacentTokenValue(node, play?.second?.cells ?? [])),
     towerSquare: (node, rng) => best(node, rng, (spot) => adjacentTokenValue(node, [spot.cell])),

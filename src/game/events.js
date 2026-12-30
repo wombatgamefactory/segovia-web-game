@@ -3,7 +3,7 @@
 
 import { settlementMembers, beaconsRemaining, buildBoardView } from '../engine/game.js';
 import { beaconCard } from './beacons.js';
-import { aBuilding, count, list, nameOf, pluralOf, who } from './text.js';
+import { aBuilding, count, list, nameOf, who } from './text.js';
 
 const settlementOf = (state, view, building) =>
   view.settlements[view.settlement[building.cells[0]]]?.id ?? null;
@@ -71,16 +71,24 @@ export function draftEvents(state, seat, placed) {
   return events;
 }
 
-function caption(before, after, seat, action) {
-  const { name, owner, verb, you } = who(after, seat);
+function caption(before, after, seat, action, record) {
+  const { name, verb, you } = who(after, seat);
   switch (action.kind) {
     case 'playCard':
-      return `${name} ${action.found ? verb('found a settlement and place', 'founds a settlement and places') : verb('place', 'places')} `
+      return `${name} ${verb('place', 'places')} `
         + `${aBuilding(action.first.type)} and ${aBuilding(action.second.type)}.`;
-    case 'upgradeTrack': {
-      const value = after.config.tracks.curves[action.track][after.players[seat].tracks[action.track]];
-      return `${name} ${verb('raise', 'raises')} the ${nameOf(action.track)} track. `
-        + `${owner === 'your' ? 'Your' : owner} ${pluralOf(action.track)} now score ${value} each.`;
+    case 'startSettlement': {
+      const { upgraded } = action;
+      const built = `${name} ${verb('start', 'starts')} a settlement with ${aBuilding(action.building.type)}`;
+      if (!upgraded) return `${built}.`;
+      const value = after.config.tracks.curves[upgraded][after.players[seat].tracks[upgraded]];
+      return `${built} and ${verb('raise', 'raises')} ${nameOf(upgraded)} to ${value}.`;
+    }
+    case 'restock': {
+      const spent = action.cardIds.length;
+      return spent
+        ? `${name} ${verb('restock', 'restocks')}: ${count(spent, 'card')} discarded, ${record.drawn} drawn.`
+        : `${name} ${verb('restock', 'restocks')}: ${count(record.drawn, 'card')} drawn.`;
     }
     case 'scoreSettlement': {
       const { result } = action;
@@ -125,21 +133,24 @@ export function turnEvents(before, after, seat, action, record) {
   }));
 
   if (action.kind === 'playCard') {
-    spend(spent.slice(0, 1), 'play');
-    spend(spent.slice(1), 'found');
+    spend(spent, 'play');
+    events.push(...tileEvents(after, view, seat, after.buildings.slice(before.buildings.length)));
+  } else if (action.kind === 'startSettlement') {
+    spend(spent, 'start');
     events.push(...towers);
     events.push(...tileEvents(after, view, seat, after.buildings.slice(before.buildings.length)));
-  } else if (action.kind === 'upgradeTrack') {
-    spend(spent, 'upgrade');
-    const from = before.players[seat].tracks[action.track];
-    const curve = after.config.tracks.curves[action.track];
-    events.push({
-      type: 'trackAdvanced',
-      seat,
-      track: action.track,
-      from: { step: from + 1, value: curve[from] },
-      to: { step: from + 2, value: curve[from + 1] },
-    });
+    const track = action.upgraded;
+    if (track) {
+      const from = before.players[seat].tracks[track];
+      const curve = after.config.tracks.curves[track];
+      events.push({
+        type: 'trackAdvanced',
+        seat,
+        track,
+        from: { step: from + 1, value: curve[from] },
+        to: { step: from + 2, value: curve[from + 1] },
+      });
+    }
   } else if (action.kind === 'scoreSettlement') {
     const { result } = action;
     const slot = after.beacons.tiers.find((one) => one.tier === result.tier);
@@ -175,7 +186,7 @@ export function turnEvents(before, after, seat, action, record) {
       scoreAfter: after.players[seat].score,
     });
   } else {
-    spend(spent, 'discard');
+    spend(spent, action.kind === 'restock' ? 'restock' : 'discard');
   }
 
   const { hand } = after.players[seat];
@@ -185,7 +196,7 @@ export function turnEvents(before, after, seat, action, record) {
   if (before.deck.length && !after.deck.length) {
     events.push({ type: 'deckEmpty', caption: 'The deck is empty. Play on until every hand is empty or the last beacon is taken.' });
   }
-  events.push({ type: 'turnEnded', seat, action: action.kind, caption: caption(before, after, seat, action) });
+  events.push({ type: 'turnEnded', seat, action: action.kind, caption: caption(before, after, seat, action, record) });
   if (after.gameOver) {
     events.push({
       type: 'gameEnded',

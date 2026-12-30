@@ -34,9 +34,9 @@ const EDITS = {
   'src/engine/rules.js': [
     [/\nfunction runningAsScript\([\s\S]*$/, '\n'],
     [/\nexport const VARIANT_TOGGLES = \[[\s\S]*?\n\];\n/, '\n'],
-    [/export const NAMED_BUILDS = \{[\s\S]*?(?=\n {2}'table-v2': \{)/, 'export const NAMED_BUILDS = {'],
-    [/(?:export const (?!TABLE_V2)\w+ = NAMED_BUILDS\[.*\n)+/, ''],
-    [/(?<=label: 'table-v2',)[\s\S]*?(?=\n {4}overrides:)/, ''],
+    [/export const NAMED_BUILDS = \{[\s\S]*?(?=\n {2}'table-v3': \{)/, 'export const NAMED_BUILDS = {'],
+    [/(?:export const (?!TABLE_V3)\w+ = NAMED_BUILDS\[.*\n)+/, ''],
+    [/(?<=label: 'table-v3',)[\s\S]*?(?=\n {4}overrides:)/, ''],
     // Constants the browser game never reads.
     [/export const BOARD_SIZE_FIFTH\w+ = .*\n\n/, ''],
     [/export const BOARD_SIZES_JUNE\w+ = \{[\s\S]*?\n\};\n\n/, ''],
@@ -125,8 +125,8 @@ function playGame(lib, playerCount, seed, policyIds, overrides) {
 async function compareGames(source, gamesPerCount) {
   const a = await load(source, 'src/bots');
   const b = await load(ROOT, 'src/bots/base');
-  if (JSON.stringify(a.rules.TABLE_V2.overrides) !== JSON.stringify(b.rules.TABLE_V2.overrides)) {
-    throw new Error('the track values differ between the source and the copy');
+  if (JSON.stringify(a.rules.TABLE_V3.overrides) !== JSON.stringify(b.rules.TABLE_V3.overrides)) {
+    throw new Error('the settings differ between the source and the copy');
   }
   const ids = a.policies.POLICY_IDS;
   const bonuses = [
@@ -142,7 +142,7 @@ async function compareGames(source, gamesPerCount) {
     for (let g = 0; g < gamesPerCount; g += 1) {
       const seed = `sync-${playerCount}-${g}`;
       const lineup = Array.from({ length: playerCount }, (_, i) => ids[(g + i) % ids.length]);
-      const overrides = g % 2 ? { ...a.rules.TABLE_V2.overrides, beacons: { cardBonuses: bonuses } } : {};
+      const overrides = g % 2 ? { ...a.rules.TABLE_V3.overrides, beacons: { cardBonuses: bonuses } } : {};
       const left = playGame(a, playerCount, seed, lineup, overrides);
       const right = playGame(b, playerCount, seed, lineup, overrides);
       const at = left.findIndex((text, i) => text !== right[i]);

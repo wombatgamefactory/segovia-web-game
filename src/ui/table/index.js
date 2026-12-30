@@ -32,9 +32,10 @@ const LONG_PRESS = 400;
 const TILT_TIME = 700;
 
 const ACTION_BUTTONS = {
-  playCard: ['Build', 'Play a card. Place both buildings.', 'action-play-card', 'Play a card. Place both.'],
-  upgradeTrack: ['Upgrade', 'Make one building type worth more.', 'action-upgrade', 'Make a type worth more.'],
-  scoreSettlement: ['Score', 'Lock a settlement. Bury one building.', 'action-score', 'Lock one. Bury a building.'],
+  playCard: ['Build', 'Place both buildings.', 'action-play-card'],
+  startSettlement: ['Settle', 'New tower. Raise a value.', 'action-found'],
+  scoreSettlement: ['Score', 'Bury one, then lock.', 'action-score'],
+  restock: ['Restock', 'Swap cards. Refill to 3.', 'action-discard'],
 };
 
 const readSpeed = () => {
@@ -118,7 +119,7 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
   const myTurn = () => ctl.waitingFor === 'human';
 
   function freshUi(key) {
-    return { key, marked: null, pairMode: false, burySel: null, touchKey: null, cache: new Map() };
+    return { key, marked: null, pairMode: false, burySel: null, restock: new Set(), touchKey: null, cache: new Map() };
   }
 
   const stepKey = () => `${ctl.state.turnCount}|${ctl.activeSeat}|${ctl.step.name}|${JSON.stringify(ctl.selection)}`;
@@ -237,12 +238,6 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
 
   const allSettlements = () => ctl.state.players.flatMap((_, seat) => ctl.settlements(seat));
 
-  // Founding is offered beside the first building, not asked as a question of
-  // its own, so the question is answered "no" here when both answers are open.
-  function settle() {
-    if (myTurn() && ctl.step.name === 'found' && ctl.step.choices.every((one) => one.legal)) ctl.choose('no');
-  }
-
   // The worth of each of your settlements, as things stand or with one more choice.
   function worthOf(choice) {
     const key = `worth:${choice ?? ''}`;
@@ -251,11 +246,10 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
   }
 
   const showsWorth = () => myTurn() && !ended && !holding
-    && (ctl.step.name === 'action' || ctl.selection.action === 'playCard');
+    && (ctl.step.name === 'action' || ['playCard', 'startSettlement'].includes(ctl.selection.action));
 
   function render() {
     if (destroyed) return;
-    settle();
     const key = stepKey();
     if (key !== ui.key) {
       ui = freshUi(key);
@@ -300,6 +294,7 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     const needsPreview = ctl.step.name === 'confirm';
     return promptFor({
       noMatch: missingNames(),
+      restock: restocking() && { out: ui.restock.size, draws: restocking().choice?.draws ?? 0 },
       marked: pairing(),
       news: newsLine(since.moves),
       step: ctl.step,
@@ -314,6 +309,14 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
   /** How many of two cards have been pressed, while paying with two. */
   const pairing = () => (ctl.step.name === 'payment' && myTurn() && (ui.pairMode || ui.marked) ? (ui.marked ? 1 : 0) : null);
 
+  /** While restocking: the choice that the marked cards make, if they make one. */
+  function restocking() {
+    if (ctl.step.name !== 'restock' || !myTurn()) return null;
+    const { hand } = ctl.state.players[me()];
+    const id = hand.filter((card) => ui.restock.has(card.id)).map((card) => card.id).join('+') || 'none';
+    return { choice: ctl.step.choices.find((one) => one.id === id) ?? null };
+  }
+
   /** The square tower's totals, square by square. */
   function towerTotals() {
     const { step } = ctl;
@@ -327,7 +330,6 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
   function missingNames() {
     const { step, selection } = ctl;
     if (step.name !== 'payment' || !myTurn() || !onlyPairsPay(step.choices)) return null;
-    if (selection.action === 'upgradeTrack') return [BUILDING_NAMES[selection.track]];
     const settlement = ctl.settlements(me()).find((one) => one.id === selection.settlement);
     return [...new Set(settlement.buildings.map((one) => BUILDING_NAMES[one.type]))];
   }
@@ -347,10 +349,19 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
         const empty = !ctl.state.players[me()].hand.length;
         return [actionButton('discardPass', empty ? ['Pass', 'Your turn ends.', 'action-discard'] : ['Discard', 'Throw away one card.', 'action-discard'], null)];
       }
-      return actions.filter((one) => ACTION_BUTTONS[one.id]).flatMap((one, i) => [
-        i ? el('span', { class: 'tb-or' }, 'or') : null,
-        actionButton(one.id, ACTION_BUTTONS[one.id], one.reason),
-      ]);
+      return actions.filter((one) => ACTION_BUTTONS[one.id]).map((one) => actionButton(one.id, ACTION_BUTTONS[one.id], one.reason));
+    }
+    if (step.name === 'build') {
+      for (const one of step.choices) {
+        const up = one.to === null ? 'is at the top' : `${one.from} → ${one.to}`;
+        out.push(button('go tb-which', el('span', {}, `Build ${BUILDING_NAMES[one.type]}`, el('small', {}, `${BUILDING_NAMES[one.raises]} ${up}`)), {
+          do: 'build', choice: one.id, key: `build-${one.id}`,
+        }));
+      }
+    }
+    if (step.name === 'restock') {
+      const { choice } = restocking();
+      if (choice) out.push(button('go', `${ui.restock.size ? `Swap ${ui.restock.size}` : `Draw ${choice.draws}`}`, { do: 'restock' }));
     }
     if (step.name === 'confirm') {
       const selection = ctl.selection;
@@ -365,15 +376,12 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
       out.push(button('quiet', 'Rotate', { do: 'rotate' }, icon('rotate')));
       out[out.length - 1].append(el('kbd', {}, 'R'));
     }
-    if (step.name === 'first' && ctl.canFoundFirst()) {
-      out.push(button('quiet tb-found', el('span', {}, 'Found a settlement', el('br'), 'first (1 card)'), { do: 'found' }));
-    }
     if (step.canBack) out.push(button('quiet', 'Step back', { do: 'back' }, icon('back')));
     if (step.canCancel) out.push(button('quiet', 'Cancel', { do: 'cancel' }));
     return out;
   }
 
-  function actionButton(id, [name, words, art, short = words], reason) {
+  function actionButton(id, [name, words, art], reason) {
     return el('button', {
       class: `tb-act${reason ? ' tb-off' : ''}`,
       type: 'button',
@@ -381,20 +389,20 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
       'aria-disabled': reason ? 'true' : null,
       'aria-label': `${name}. ${words}${reason ? ` Not possible: ${reason.text}` : ''}`,
     }, setBackground(el('i', { class: 'tb-ic' }), art), el('span', {}, el('b', {}, name),
-      el('span', {}, layout.mode === 'full' ? words : short)));
+      el('span', {}, words)));
   }
 
   function renderPrompt() {
     const model = promptModel();
     const { step } = ctl;
     const busy = holding?.prompt || !myTurn() || ended;
-    // At the tower the reason it comes first takes the place of the step labels.
+    // When only one building fits, saying so takes the place of the step labels.
     const why = !busy && step.name === 'tower' && step.notes.length ? step.notes[step.notes.length - 1] : '';
     const trail = busy || why || step.kind === 'none' ? [] : trailFor(step, ctl.selection);
     const long = model.big.length > 30;
     const words = step.name === 'action' && !busy ? model.big.replace(': ', ':\n') : model.big;
     let sub = step.name === 'payment' && trail.length ? '' : model.sub;
-    // Why the tower comes first, and what the figures on the squares mean.
+    // Why there was no choice of building, and what the figures on the squares mean.
     if (why) sub = why;
     const totals = busy ? null : towerTotals();
     if (totals) sub = totals.same ? `Every square scores ${totals.best}.` : `Each square shows its total. The most is ${totals.best}.`;
@@ -428,14 +436,13 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
 
   function tracks() {
     const state = ctl.state;
-    const step = ctl.step;
+    // The track that goes up when this new settlement is started.
+    const raise = myTurn() && ctl.selection.build ? previewOf()?.raise : null;
     const panel = tracksPanel({
       players: state.players,
       curves: state.config.tracks.curves,
       me: me(),
-      choices: myTurn() && step.name === 'track' ? step.choices : null,
-      chosen: ctl.selection.track && state.players[me()].tracks[ctl.selection.track] < state.config.tracks.steps - 1
-        ? ctl.selection.track : null,
+      chosen: raise?.track ?? null,
       about: (type) => {
         const about = ctl.describeTrack(me(), type);
         return `${about.title}. ${about.lines.join(' ')}`;
@@ -568,7 +575,7 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     // Which cards fit, before one is chosen.
     const discarding = step.name === 'action' && live && ctl.actions().some((one) => one.id === 'discardPass' && one.legal);
     const fits = live && !discarding && (step.name === 'action' || step.name === 'card') ? ctl.cards() : [];
-    const playing = ['found', 'tower', 'rider', 'first', 'second', 'confirm'].includes(step.name) && selection.action === 'playCard';
+    const playing = ['build', 'tower', 'first', 'second', 'confirm'].includes(step.name) && ['playCard', 'startSettlement'].includes(selection.action);
     const cards = state.players[ctl.humanSeat].hand.map((card) => {
       const options = {};
       let classes = '';
@@ -579,18 +586,21 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
           options.tip = fit.reason.text;
           const short = fit.reason.short ?? 'does not fit';
           options.warn = short[0].toUpperCase() + short.slice(1);
-        } else if (fit.founding) {
-          options.note = 'Needs a new settlement';
-          options.tip = `${fit.why.text} This card needs a new settlement.`;
+        } else if (fit.startOnly) {
+          options.note = 'Only starts a settlement';
+          options.tip = `${fit.why.text} You can start a new settlement with this card.`;
         }
       } else if (playing) {
         const chosen = card.id === selection.card;
-        classes = chosen ? 'tb-used' : step.name === 'rider' ? '' : 'tb-wait';
-        options.spent = card.id === selection.rider;
-        if (chosen) {
+        classes = chosen ? 'tb-used' : 'tb-wait';
+        if (chosen && selection.action === 'playCard') {
           options.done = Boolean(selection.first) && step.name !== 'confirm';
           options.now = step.name === 'second';
         }
+      } else if (live && step.name === 'restock') {
+        const out = ui.restock.has(card.id);
+        classes = out ? 'tb-used' : '';
+        options.spent = out;
       } else if (live && step.name === 'payment') {
         const single = step.choices.find((one) => !one.pair && one.cards[0].id === card.id);
         if (ui.marked === card.id) classes = 'tb-used';
@@ -617,9 +627,9 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     const head = () => headPanel({ tilted, canTilt: layout.mode !== 'stack' });
     fan.replaceChildren();
     if (tilted) {
-      // The tracks come out only while an upgrade is being chosen.
-      const upgrading = myTurn() && ctl.selection.action === 'upgradeTrack';
-      left.replaceChildren(head(), upgrading ? tracks() : playersPanel(playerRows(), false));
+      // The tracks come out only while a settlement is being started.
+      const raising = myTurn() && ctl.selection.action === 'startSettlement';
+      left.replaceChildren(head(), raising ? tracks() : playersPanel(playerRows(), false));
       right.replaceChildren(beaconBox);
       fan.replaceChildren(bottom);
     } else if (layout.mode === 'narrow' || layout.mode === 'stack') {
@@ -1066,7 +1076,7 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     return ok;
   }
 
-  // Cards and tracks can also start their action straight from "do one thing".
+  // Cards can also start their action straight from "do one thing".
   function startWith(action, wanted, anchorSelector) {
     const open = ctl.actions().find((one) => one.id === action);
     if (!open.legal) {
@@ -1086,11 +1096,14 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     if (!myTurn()) refuse(view.querySelector(selector), `It is ${ctl.state.players[ctl.activeSeat].name}’s turn.`);
     else if (step.name === 'action') {
       const discard = ctl.actions().find((one) => one.id === 'discardPass').legal;
-      startWith(discard ? 'discardPass' : 'playCard', id, selector);
+      const card = ctl.cards().find((one) => one.id === id);
+      if (discard) startWith('discardPass', id, selector);
+      else if (!card.legal) refuse(view.querySelector(selector), card.reason.text);
+      else startWith(card.startOnly ? 'startSettlement' : 'playCard', id, selector);
     } else if (step.name === 'card' || step.name === 'discard') chooseAndShow(id, selector);
-    else if (step.name === 'rider') {
-      if (id === ctl.selection.card) refuse(view.querySelector(selector), 'This is the card you are playing. Discard one of the others.');
-      else chooseAndShow(id, selector);
+    else if (step.name === 'restock') {
+      if (!ui.restock.delete(id)) ui.restock.add(id);
+      render();
     } else if (step.name === 'payment') {
       const result = payWith(step.choices, { card: id, marked: ui.marked, pairMode: ui.pairMode });
       if (result.choose) chooseAndShow(result.choose, selector);
@@ -1102,14 +1115,8 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
   }
 
   function pressTrack(type) {
-    const selector = `[data-track="${type}"]`;
-    const step = ctl.step;
-    if (myTurn() && step.name === 'action') startWith('upgradeTrack', type, selector);
-    else if (myTurn() && step.name === 'track') chooseAndShow(type, selector);
-    else {
-      const about = ctl.describeTrack(me(), type);
-      info(view.querySelector(selector), about.title, about.lines);
-    }
+    const about = ctl.describeTrack(me(), type);
+    info(view.querySelector(`[data-track="${type}"]`), about.title, about.lines);
   }
 
   function pressBeacon(tier, anchor) {
@@ -1180,23 +1187,18 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     } else {
       const about = ctl.describeSquare(x, y);
       if (about.kind !== 'empty') info(anchor(), about.title, about.lines);
-      else if (step.name === 'action') refuse(anchor(), 'Choose Build, Upgrade or Score first.');
+      else if (step.name === 'action') refuse(anchor(), 'Choose Build, Settle, Score or Restock first.');
       else notNow(anchor());
     }
   }
 
-  function doAction(name) {
+  function doAction(name, choice) {
     if (name === 'leave') onExit?.();
     else if (name === 'confirm') confirmTurn();
-    else if (name === 'found') { ctl.foundFirst(); hover = null; render(); }
-    else if (name === 'back') {
-      const from = ctl.step.name;
-      ctl.back();
-      // Back from the first building goes past the question never asked.
-      if (from === 'first' && ctl.step.name === 'found') ctl.back();
-      hover = null;
-      render();
-    }
+    else if (name === 'build') { hover = null; chooseAndShow(choice, `[data-key="build-${choice}"]`); }
+    // The button says what will happen, so there is nothing left to confirm.
+    else if (name === 'restock') { if (ctl.choose(restocking().choice.id).ok) confirmTurn(); }
+    else if (name === 'back') { ctl.back(); hover = null; render(); }
     else if (name === 'cancel') { ctl.cancel(); hover = null; render(); }
     else if (name === 'rotate') rotate();
     else if (name === 'bury') chooseAndShow(ui.burySel, '[data-do="bury"]');
@@ -1278,7 +1280,7 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
     else if (data.tool === 'clean') setClean(true);
     else if (data.tool === 'close') closeOverlay();
     else if (data.speed) setSpeed(data.speed);
-    else if (data.do) doAction(data.do);
+    else if (data.do) doAction(data.do, data.choice);
     else if (data.action) pressAction(data.action);
     else if (data.card) pressCard(data.card);
     else if (data.track) pressTrack(data.track);
@@ -1465,7 +1467,7 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
 
   // Your own card moves towards the board.
   function flyCard() {
-    if (stillness() || botDelay === 0 || ctl.selection.action !== 'playCard') return;
+    if (stillness() || botDelay === 0 || !ctl.selection.card) return;
     const card = view.querySelector(`[data-card="${ctl.selection.card}"]`);
     if (!card) return;
     const copy = card.cloneNode(true);
@@ -1487,8 +1489,9 @@ function createTable(root, ctl, { onFinish, onExit, onHelp, botDelay }) {
   }
 
   function animate(events, flights) {
-    const human = events.find((event) => event.type === 'cardDrawn' && event.seat === ctl.humanSeat);
-    if (human) view.querySelector(`[data-card="${human.card.id}"]`)?.classList.add('tb-arrive');
+    for (const event of events) {
+      if (event.type === 'cardDrawn' && event.seat === ctl.humanSeat) view.querySelector(`[data-card="${event.card.id}"]`)?.classList.add('tb-arrive');
+    }
     if (stillness() || botDelay === 0) return;
 
     events.filter((event) => event.type === 'tokenClaimed').forEach((event, i) => {
