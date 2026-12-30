@@ -49,7 +49,7 @@ export function landingPage({ setup, saved, onStart, onResume, onHelp, onReport 
 
     panel.replaceChildren(
       el('div', { class: 'sh-setup-head' }, el('h2', {}, 'Set up a game'),
-        el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF, earlier rules)')),
+        el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF)')),
       el('div', { class: 'sh-row' }, el('span', {}, 'Players'), el('div', { class: 'sh-seg', role: 'group', 'aria-label': 'Players' }, players)),
       el('div', { class: 'sh-row' }, el('span', {}, 'Your colour'), el('div', { class: 'sh-seg', role: 'group', 'aria-label': 'Your colour' }, colours)),
       el('div', { class: 'sh-rivals' }, el('div', { class: 'sh-label' }, 'Rivals'), rivals),

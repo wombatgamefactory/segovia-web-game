@@ -203,7 +203,7 @@ export function openHowTo({ onReport }) {
       el('button', { type: 'button', class: 'btn quiet', 'data-action': 'close', onclick: close }, 'Close')),
     tabs, body,
     el('footer', {},
-      el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Rule book (PDF, earlier rules)'),
+      el('a', { class: 'sh-link', href: RULEBOOK_URL, target: '_blank', rel: 'noopener', 'data-action': 'rulebook' }, 'Read the full rule book (PDF)'),
       el('button', { type: 'button', class: 'sh-link', 'data-action': 'report', onclick: onReport }, 'Report a problem'),
       back, next));
     return [keys];
