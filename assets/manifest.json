@@ -2,7 +2,7 @@
   "version": 1,
   "images": {
     "building-alcazar": {
-      "file": "building-castle-v2.webp",
+      "file": "building-castle-v3.webp",
       "aspect": "1:1",
       "label": "Alcázar",
       "use": "Tile, 2 x 2 squares, and building cards",
@@ -11,7 +11,7 @@
       "height": 384
     },
     "building-aqueduct": {
-      "file": "building-aqueduct-v2.webp",
+      "file": "building-aqueduct-v3.webp",
       "aspect": "3:1",
       "label": "Aqueduct",
       "use": "Tile, 3 x 1 squares, and building cards",
@@ -20,7 +20,7 @@
       "height": 200
     },
     "building-cathedral": {
-      "file": "building-cathedral-v2.webp",
+      "file": "building-cathedral-v3.webp",
       "aspect": "2:1",
       "label": "Cathedral",
       "use": "Tile, 2 x 1 squares, and building cards",
@@ -29,7 +29,7 @@
       "height": 256
     },
     "building-vera-cruz": {
-      "file": "building-church-v2.webp",
+      "file": "building-church-v3.webp",
       "aspect": "1:1",
       "label": "Vera Cruz",
       "use": "Tile, 1 x 1 square, and building cards",
@@ -38,7 +38,7 @@
       "height": 256
     },
     "building-market": {
-      "file": "building-market-v2.webp",
+      "file": "building-market-v3.webp",
       "aspect": "1:1",
       "label": "Market",
       "use": "Tile, 1 x 1 square, and building cards",
@@ -137,7 +137,7 @@
       "height": 700
     },
     "beacon-card-watchfire": {
-      "file": "beacon-card-watchfire-v2.webp",
+      "file": "beacon-card-watchfire-v3.webp",
       "aspect": "5:7",
       "label": "Watchfire",
       "use": "Face of the beacon card, no words",
@@ -146,7 +146,7 @@
       "height": 504
     },
     "beacon-card-resource-access": {
-      "file": "beacon-card-resource-access-v2.webp",
+      "file": "beacon-card-resource-access-v3.webp",
       "aspect": "5:7",
       "label": "Resource Access",
       "use": "Face of the beacon card, no words",
@@ -155,7 +155,7 @@
       "height": 504
     },
     "beacon-card-rival-proximity": {
-      "file": "beacon-card-rival-proximity-v2.webp",
+      "file": "beacon-card-rival-proximity-v3.webp",
       "aspect": "5:7",
       "label": "Rival Proximity",
       "use": "Face of the beacon card, no words",
@@ -164,7 +164,7 @@
       "height": 504
     },
     "beacon-card-architectural-diversity": {
-      "file": "beacon-card-architectural-diversity-v2.webp",
+      "file": "beacon-card-architectural-diversity-v3.webp",
       "aspect": "5:7",
       "label": "Architectural Diversity",
       "use": "Face of the beacon card, no words",
@@ -173,7 +173,7 @@
       "height": 504
     },
     "beacon-card-grand-structures": {
-      "file": "beacon-card-grand-structures-v2.webp",
+      "file": "beacon-card-grand-structures-v3.webp",
       "aspect": "5:7",
       "label": "Grand Structures",
       "use": "Face of the beacon card, no words",
@@ -182,7 +182,7 @@
       "height": 504
     },
     "token-well": {
-      "file": "token-well-v2.webp",
+      "file": "token-well-v3.webp",
       "aspect": "1:1",
       "label": "Well",
       "use": "Face-up resource token; the value is drawn over it",
@@ -191,7 +191,7 @@
       "height": 192
     },
     "token-mill": {
-      "file": "token-mill-v2.webp",
+      "file": "token-mill-v3.webp",
       "aspect": "1:1",
       "label": "Mill",
       "use": "Face-up resource token; the value is drawn over it",
@@ -200,7 +200,7 @@
       "height": 192
     },
     "token-market": {
-      "file": "token-market-v2.webp",
+      "file": "token-market-v3.webp",
       "aspect": "1:1",
       "label": "Market token",
       "use": "Face-up resource token; the value is drawn over it",
@@ -209,7 +209,7 @@
       "height": 192
     },
     "token-fortification": {
-      "file": "token-fortification-v2.webp",
+      "file": "token-fortification-v3.webp",
       "aspect": "1:1",
       "label": "Fortification",
       "use": "Face-up resource token; the value is drawn over it",
@@ -218,7 +218,7 @@
       "height": 192
     },
     "token-flipped": {
-      "file": "token-flipped-v2.webp",
+      "file": "token-flipped-v3.webp",
       "aspect": "1:1",
       "label": "Flipped token",
       "use": "Back of every resource token; shows 1",
@@ -227,25 +227,25 @@
       "height": 192
     },
     "board-2p": {
-      "file": "board-v2.webp",
+      "file": "board-2p-v3.webp",
       "aspect": "11:12",
       "label": "Board, 2 players",
       "use": "Board background under the grid. One square picture for all three boards: crop to fit",
       "ready": true,
-      "width": 1536,
-      "height": 1536
+      "width": 1375,
+      "height": 1500
     },
     "board-3p": {
-      "file": "board-v2.webp",
+      "file": "board-3p-v3.webp",
       "aspect": "13:15",
       "label": "Board, 3 players",
       "use": "Board background under the grid. One square picture for all three boards: crop to fit",
       "ready": true,
-      "width": 1536,
-      "height": 1536
+      "width": 1300,
+      "height": 1500
     },
     "board-4p": {
-      "file": "board-v2.webp",
+      "file": "board-4p-v3.webp",
       "aspect": "1:1",
       "label": "Board, 4 players",
       "use": "Board background under the grid. One square picture for all three boards: crop to fit",
@@ -272,31 +272,31 @@
       "height": 444
     },
     "hero": {
-      "file": "hero.webp",
+      "file": "hero-v3.webp",
       "aspect": "16:9",
       "label": "Segovia",
       "use": "Landing page picture",
       "ready": true,
-      "width": 1600,
-      "height": 900
+      "width": 1920,
+      "height": 1080
     },
     "action-play-card": {
-      "file": "action-play-card.webp",
+      "file": "action-play-card-v3.webp",
       "aspect": "1:1",
       "label": "Play a card",
       "use": "Action button icon",
       "ready": true,
-      "width": 384,
-      "height": 384
+      "width": 256,
+      "height": 256
     },
     "action-found": {
-      "file": "action-found.webp",
+      "file": "action-found-v3.webp",
       "aspect": "1:1",
       "label": "Found a settlement",
       "use": "Action button icon",
       "ready": true,
-      "width": 384,
-      "height": 384
+      "width": 256,
+      "height": 256
     },
     "action-upgrade": {
       "file": "action-upgrade.webp",
@@ -308,22 +308,22 @@
       "height": 384
     },
     "action-score": {
-      "file": "action-score.webp",
+      "file": "action-score-v3.webp",
       "aspect": "1:1",
       "label": "Score a settlement",
       "use": "Action button icon",
       "ready": true,
-      "width": 384,
-      "height": 384
+      "width": 256,
+      "height": 256
     },
     "action-discard": {
-      "file": "action-discard.webp",
+      "file": "action-discard-v3.webp",
       "aspect": "1:1",
       "label": "Discard a card",
       "use": "Action button icon",
       "ready": true,
-      "width": 384,
-      "height": 384
+      "width": 256,
+      "height": 256
     }
   }
 }

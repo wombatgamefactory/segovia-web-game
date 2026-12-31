@@ -67,7 +67,7 @@ test('reading the list fetches no pictures', async () => {
   }
   assert.equal(asked.length, 1);
   assert.match(asked[0], /manifest\.json$/);
-  assert.match(artUrl('hero'), /hero\.webp$/);
+  assert.match(artUrl('hero'), /hero-v3\.webp$/);
 });
 
 test('a missing picture has no address, so a placeholder is drawn', () => {

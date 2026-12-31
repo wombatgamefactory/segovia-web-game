@@ -55,7 +55,7 @@ function mark(x, y, yes) {
 const words = (x, y, text, className = 'sh-cap') => svg('text', { x, y, class: className }, text);
 
 function grid(x0, y0, columns, rows) {
-  const lines = [svg('rect', { x: x0 * C, y: y0 * C, width: columns * C, height: rows * C, fill: '#dfe2c4' })];
+  const lines = [svg('rect', { x: x0 * C, y: y0 * C, width: columns * C, height: rows * C, fill: '#c9cf97' })];
   for (let i = 0; i <= columns; i += 1) lines.push(svg('path', { d: `M${(x0 + i) * C} ${y0 * C}v${rows * C}`, stroke: '#6d7a5288' }));
   for (let i = 0; i <= rows; i += 1) lines.push(svg('path', { d: `M${x0 * C} ${(y0 + i) * C}h${columns * C}`, stroke: '#6d7a5288' }));
   return svg('g', {}, ...lines);

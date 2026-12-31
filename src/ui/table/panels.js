@@ -9,8 +9,6 @@ import { dotShape, el, icon, miniTower, pieceArt, setBackground } from './parts.
 import { plural, sheetRows } from './view.js';
 
 export const SIZES = { alcazar: [2, 2], aqueduct: [3, 1], cathedral: [2, 1], veraCruz: [1, 1], market: [1, 1] };
-// Picture sizes on a card at full scale.
-const PICTURE = { alcazar: [86, 86], aqueduct: [117, 39], cathedral: [117, 59], veraCruz: [82, 82], market: [82, 82] };
 
 export function headPanel({ tilted = false, canTilt = true } = {}) {
   const logo = artElement('logo', { className: 'tb-logo', alt: 'Segovia' });
@@ -34,8 +32,9 @@ export function playersPanel(rows, compact) {
     el('div', { class: 'tb-pq-name' }, row.name))));
   }
   return el('div', { class: 'paper tb-players' }, rows.map((row) => el('div', {
-    class: `tb-pl${row.me ? ' tb-me' : ''}${row.active ? ' tb-active' : ''}`,
+    class: `tb-pl tb-of-${row.colour}${row.me ? ' tb-me' : ''}${row.active ? ' tb-active' : ''}`,
     data: { seat: row.seat },
+    style: { '--own': `var(--p-${row.colour})` },
   },
   pieceArt('round', row.colour),
   el('div', { class: 'tb-pl-body' }, el('b', {}, row.name), el('div', { class: 'tb-st' },
@@ -77,7 +76,7 @@ const wallSwatch = () => el('span', {
   class: 'tb-legend-wall',
   'aria-hidden': 'true',
   html: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 4h16v16H4z" stroke="#2b211a" stroke-width="7"/>'
-    + '<path d="M4 4h16v16H4z" stroke="#d8cba9" stroke-width="4"/><path d="M4 4h16v16H4z" stroke="#2b211a" stroke-width="4" stroke-dasharray="1.6 4"/></svg>',
+    + '<path d="M4 4h16v16H4z" stroke="#efcf8f" stroke-width="4"/><path d="M4 4h16v16H4z" stroke="#7a4a22" stroke-width="4" stroke-dasharray="1.2 4.4"/></svg>',
 });
 
 export function legendPanel(colour) {
@@ -108,11 +107,11 @@ const PAYS = {
   'grand-structures': ['7 VP', 'per Alcázar, Aqueduct or Cathedral'],
 };
 const CROP = {
-  watchfire: ['190%', '50% 34%'],
-  'resource-access': ['170%', '55% 46%'],
-  'rival-proximity': ['150%', '50% 30%'],
-  'architectural-diversity': ['170%', '30% 84%'],
-  'grand-structures': ['150%', '30% 26%'],
+  watchfire: ['170%', '0% 3%'],
+  'resource-access': ['150%', '36% 62%'],
+  'rival-proximity': ['100%', '50% 34%'],
+  'architectural-diversity': ['130%', '60% 78%'],
+  'grand-structures': ['125%', '48% 24%'],
 };
 
 /** tiers: [{ tier, cardId, need, left, total, state, upTo, tip }] */
@@ -161,7 +160,7 @@ export function cardElement(card, { classes = '', done = false, now = false, spe
       className: `tb-card-art tb-card-${type}`, alt: '',
     })),
     el('span', { class: 'tb-cap', data: { order: first ? 1 : 2 } }, footprint(type), BUILDING_NAMES[type]));
-  const node = el('button', {
+  return el('button', {
     class: `tb-card ${classes}`, type: 'button', data: { card: card.id, key: `card-${key}`, tip },
     'aria-label': `Card: ${BUILDING_NAMES[card.first]} then ${BUILDING_NAMES[card.second]}${note || warn ? `. ${note || warn}` : ''}`,
   },
@@ -171,13 +170,6 @@ export function cardElement(card, { classes = '', done = false, now = false, spe
   spent ? el('span', { class: 'tb-badge tb-spent' }, 'discarding') : null,
   note ? el('span', { class: 'tb-card-note' }, note) : null,
   warn ? el('span', { class: 'tb-card-warn' }, warn) : null);
-  for (const type of [card.first, card.second]) {
-    for (const picture of node.querySelectorAll(`.tb-card-${type}`)) {
-      picture.style.width = `calc(${PICTURE[type][0]}px * var(--k))`;
-      picture.style.height = `calc(${PICTURE[type][1]}px * var(--k))`;
-    }
-  }
-  return node;
 }
 
 export function handPanel({ cards, note, deck = null, extra = null }) {

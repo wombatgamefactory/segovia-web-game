@@ -297,7 +297,7 @@ test('the scoring example in How to play is what the game pays', () => {
 
 test('the front page has three small pictures of the game', () => {
   for (const name of ['build', 'beacons', 'buried']) {
-    const size = statSync(new URL(`../assets/landing-${name}-v2.webp`, import.meta.url)).size;
+    const size = statSync(new URL(`../assets/landing-${name}-v3.webp`, import.meta.url)).size;
     assert.ok(size > 1000 && size <= 40 * 1024, `${name}: ${size} bytes`);
   }
 });

@@ -8,7 +8,7 @@ import { RULEBOOK_URL } from './config.js';
 import { COLOURS, COLOUR_NAMES, PLAYER_COUNTS, chooseColour, rivalsInPlay } from './model.js';
 
 // Each point has a small picture of the game itself.
-const picture = (name) => new URL(`../../../assets/landing-${name}-v2.webp`, import.meta.url).href;
+const picture = (name) => new URL(`../../../assets/landing-${name}-v3.webp`, import.meta.url).href;
 const POINTS = [
   ['build', 'One action', 'Build, settle, score or restock. Then it is their turn.'],
   ['beacons', 'A visible clock', 'Take the last beacon and the game ends.'],
@@ -59,7 +59,7 @@ export function landingPage({ setup, saved, onStart, onResume, onHelp, onReport 
   draw();
 
   return el('main', { class: 'sh-land' },
-    el('div', { class: 'sh-hero', role: 'img', 'aria-label': 'A castle, an aqueduct and a cathedral town in a green valley', style: hero ? `background-image:url("${hero}")` : null }),
+    el('div', { class: 'sh-hero', role: 'img', 'aria-label': 'A castle, an aqueduct and a cathedral town at dusk, with signal fires burning on the hills', style: hero ? `background-image:url("${hero}")` : null }),
     logo ? el('img', { class: 'sh-sign', src: logo, alt: 'Segovia' }) : el('p', { class: 'sh-sign sh-sign-text' }, 'Segovia'),
     el('div', { class: 'sh-pitch' },
       el('h1', {}, 'Rival lords. One valley.', el('br'), 'Not enough beacons.'),

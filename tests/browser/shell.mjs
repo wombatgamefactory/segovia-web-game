@@ -169,7 +169,7 @@ async function landing() {
     const bad = await faults(page);
     check(!bad.small.length && !bad.off.length, `${width}x${height}: no text under 13px or control off the edge ${JSON.stringify(bad)}`);
     const pictures = requestsOf.get(page).filter((u) => /\.(webp|jpg|png)/.test(u) && u.startsWith(origin)).map((u) => u.split('/segovia-web-game/')[1]);
-    check(pictures.every((p) => /^(assets\/(hero|logo|landing-build-v2|landing-beacons-v2|landing-buried-v2)\.webp|src\/ui\/shared\/textures\/)/.test(p)), `${width}x${height}: pictures loaded: ${pictures.join(' ')}`);
+    check(pictures.every((p) => /^(assets\/(hero-v3|logo|landing-build-v3|landing-beacons-v3|landing-buried-v3)\.webp|src\/ui\/shared\/textures\/)/.test(p)), `${width}x${height}: pictures loaded: ${pictures.join(' ')}`);
     check(await page.evaluate(() => document.querySelector('[data-action=start]').getBoundingClientRect().bottom <= innerHeight), `${width}x${height}: Start is in view without scrolling`);
     if (width === 1024) await shot(page, `landing-${width}x${height}-full`, true);
     await page.context().close();
